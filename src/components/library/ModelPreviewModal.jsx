@@ -6,6 +6,7 @@ import { calculateCosts } from '../../utils/calculations';
 import {
   getDomainFromUrl,
   formatBRL,
+  formatDuration,
   getModelFilamentItems,
   resolveFilamentsSummary,
   sumFilamentGrams
@@ -140,7 +141,9 @@ export default function ModelPreviewModal({
           </div>
           <div className="p-3 rounded-lg bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A]">
             <span className="block text-[10px] text-zinc-400 uppercase">Tempo</span>
-            <span className="text-[13px] font-semibold">{model.defaultPrintHours}h</span>
+            <span className="text-[13px] font-semibold">
+              {formatDuration(model.defaultPrintHours)}
+            </span>
           </div>
           <div className="p-3 rounded-lg bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A]">
             <span className="block text-[10px] text-zinc-400 uppercase">Custo est.</span>

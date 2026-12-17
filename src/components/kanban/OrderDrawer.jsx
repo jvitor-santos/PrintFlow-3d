@@ -1,8 +1,10 @@
 import React from 'react';
-import { X, Eye, ArrowUpRight, Edit3, Trash2, Printer } from 'lucide-react';
+import { X, Eye, ArrowUpRight, Edit3, Trash2, Printer, Calendar } from 'lucide-react';
 import { calculateCosts } from '../../utils/calculations';
 import {
   formatBRL,
+  formatDateTime,
+  formatDuration,
   getOrderFilamentItems,
   resolveFilamentsSummary,
   sumFilamentGrams
@@ -87,6 +89,34 @@ export default function OrderDrawer({
             </div>
           </div>
 
+          {/* Datas */}
+          <div className="p-4 rounded-xl bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] space-y-2 text-[12px]">
+            <div className="flex items-center justify-between">
+              <span className="text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-zinc-400" />
+                Criado em
+              </span>
+              <span className="font-medium">{formatDateTime(order.createdAt)}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-zinc-400" />
+                Finalizado em
+              </span>
+              <span
+                className={`font-medium ${
+                  order.status === 'done' && order.completedAt
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-zinc-400'
+                }`}
+              >
+                {order.status === 'done' && order.completedAt
+                  ? formatDateTime(order.completedAt)
+                  : 'Em aberto'}
+              </span>
+            </div>
+          </div>
+
           {/* Impressora e Filamentos */}
           <div className="p-4 rounded-xl bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] space-y-2.5 text-[12px]">
             {printer && (
@@ -135,7 +165,7 @@ export default function OrderDrawer({
             </div>
             <div className="flex justify-between">
               <span className="text-zinc-500 dark:text-zinc-400">
-                Energia ({order.printHours}h)
+                Energia ({formatDuration(order.printHours)})
               </span>
               <span>{formatBRL(calc.energyCost)}</span>
             </div>

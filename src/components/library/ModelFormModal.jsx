@@ -4,6 +4,7 @@ import { MODEL_ICONS } from '../../constants/defaults';
 import { getModelUrlHint } from '../../utils/model3d';
 import { getModelFilamentItems, sumFilamentGrams } from '../../utils/helpers';
 import FilamentListEditor from '../ui/FilamentListEditor';
+import DurationInput from '../ui/DurationInput';
 
 export default function ModelFormModal({ initialModel, filaments, onClose, onSave }) {
   const [name, setName] = useState(initialModel?.name || '');
@@ -136,17 +137,11 @@ export default function ModelFormModal({ initialModel, filaments, onClose, onSav
           label="Filamentos padrão"
         />
 
-        <div>
-          <label className="block text-[12px] font-medium mb-1">Tempo padrão (h)</label>
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={defaultPrintHours}
-            onChange={(e) => setDefaultPrintHours(e.target.value)}
-            className="w-full px-3 py-2 text-[13px] bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md"
-          />
-        </div>
+        <DurationInput
+          valueHours={defaultPrintHours}
+          onChangeHours={setDefaultPrintHours}
+          label="Tempo padrão (dias, horas e minutos)"
+        />
 
         <div>
           <label className="block text-[12px] font-medium mb-1">Notas de impressão</label>

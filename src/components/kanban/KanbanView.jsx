@@ -3,6 +3,8 @@ import { Eye, Scale, Clock, ChevronLeft, ChevronRight, Printer } from 'lucide-re
 import { calculateCosts } from '../../utils/calculations';
 import {
   formatBRL,
+  formatDateShort,
+  formatDuration,
   getOrderFilamentItems,
   resolveFilamentsSummary,
   sumFilamentGrams
@@ -230,9 +232,20 @@ export default function KanbanView({
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <Clock className="w-3 h-3 text-zinc-400" />
-                            {order.printHours}h
+                            {formatDuration(order.printHours)}
                           </span>
                         </div>
+
+                        {(order.createdAt || order.completedAt) && (
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-zinc-400 mb-2.5">
+                            {order.createdAt && (
+                              <span>Criado em {formatDateShort(order.createdAt)}</span>
+                            )}
+                            {order.status === 'done' && order.completedAt && (
+                              <span>· Finalizado em {formatDateShort(order.completedAt)}</span>
+                            )}
+                          </div>
+                        )}
 
                         <div className="pt-2.5 border-t border-[#F4F4F5] dark:border-[#27272A] flex items-center justify-between">
                           <div className="flex items-center gap-2 text-[11px]">

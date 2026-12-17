@@ -1,12 +1,19 @@
 import React, { useState } from 'react';
 import { calculateCosts } from '../../utils/calculations';
-import { formatBRL } from '../../utils/helpers';
+import {
+  formatBRL,
+  getModelFilamentItems,
+  getOrderFilamentItems,
+  sumFilamentGrams
+} from '../../utils/helpers';
 import { getModelUrlHint } from '../../utils/model3d';
+import FilamentListEditor from '../ui/FilamentListEditor';
 
 export default function OrderCalculatorForm({
   initialOrder,
   models,
   filaments,
+  printers = [],
   settings,
   onSave,
   onCancel
@@ -14,9 +21,15 @@ export default function OrderCalculatorForm({
   const [modelId, setModelId] = useState(initialOrder?.modelId || '');
   const [title, setTitle] = useState(initialOrder?.title || '');
   const [customerName, setCustomerName] = useState(initialOrder?.customerName || '');
-  const [filamentId, setFilamentId] = useState(initialOrder?.filamentId || filaments[0]?.id || '');
+  const [printerId, setPrinterId] = useState(
+    initialOrder?.printerId || printers[0]?.id || ''
+  );
+  const [orderFilaments, setOrderFilaments] = useState(() =>
+    initialOrder
+      ? getOrderFilamentItems(initialOrder, filaments)
+      : [{ filamentId: filaments[0]?.id || '', grams: 120 }]
+  );
   const [status, setStatus] = useState(initialOrder?.status || 'todo');
-  const [filamentGrams, setFilamentGrams] = useState(initialOrder?.filamentGrams ?? 120);
   const [printHours, setPrintHours] = useState(initialOrder?.printHours ?? 3.5);
   const [extraCost, setExtraCost] = useState(initialOrder?.extraCost ?? 0);
   const [salePrice, setSalePrice] = useState(initialOrder?.salePrice ?? 65);
@@ -24,10 +37,14 @@ export default function OrderCalculatorForm({
   const [notes, setNotes] = useState(initialOrder?.notes || '');
   const urlHint = getModelUrlHint(modelUrl);
 
-  const selectedFilament = filaments.find((f) => f.id === filamentId) || filaments[0];
+  const selectedPrinter =
+    printers.find((p) => p.id === printerId) || printers[0] || null;
+  const totalGrams = sumFilamentGrams(orderFilaments);
+
   const calc = calculateCosts({
-    filament: selectedFilament,
-    filamentGrams,
+    filamentItems: orderFilaments,
+    filaments,
+    printer: selectedPrinter,
     printHours,
     extraCost,
     salePrice,
@@ -39,9 +56,8 @@ export default function OrderCalculatorForm({
     const found = models.find((m) => m.id === id);
     if (found) {
       if (!title) setTitle(found.name);
-      setFilamentGrams(found.defaultGrams);
+      setOrderFilaments(getModelFilamentItems(found, filaments));
       setPrintHours(found.defaultPrintHours);
-      if (found.defaultFilamentId) setFilamentId(found.defaultFilamentId);
       if (found.externalUrl) setModelUrl(found.externalUrl);
       if (found.notes && !notes) setNotes(found.notes);
     }
@@ -49,17 +65,25 @@ export default function OrderCalculatorForm({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const sanitizedFilaments = orderFilaments.map((item) => ({
+      filamentId: item.filamentId || filaments[0]?.id || '',
+      grams: Math.max(0, Number(item.grams) || 0)
+    }));
+    const finalTotalGrams = sumFilamentGrams(sanitizedFilaments);
+
     onSave({
       ...(initialOrder?.id ? { id: initialOrder.id } : {}),
       modelId,
       title: title.trim(),
       customerName: customerName.trim(),
-      filamentId,
+      printerId: selectedPrinter?.id || printerId || '',
+      filamentId: sanitizedFilaments[0]?.filamentId || '',
+      filamentGrams: Number(finalTotalGrams.toFixed(2)),
+      filaments: sanitizedFilaments,
       status,
-      filamentGrams: Number(filamentGrams) || 0,
-      printHours: Number(printHours) || 0,
-      extraCost: Number(extraCost) || 0,
-      salePrice: Number(salePrice) || 0,
+      printHours: Math.max(0, Number(printHours) || 0),
+      extraCost: Math.max(0, Number(extraCost) || 0),
+      salePrice: Math.max(0, Number(salePrice) || 0),
       modelUrl: modelUrl.trim(),
       notes: notes.trim()
     });
@@ -78,11 +102,15 @@ export default function OrderCalculatorForm({
             className="w-full px-3 py-2 text-[13px] bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600"
           >
             <option value="">Selecionar modelo (opcional)...</option>
-            {models.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name} ({m.defaultGrams}g · {m.defaultPrintHours}h)
-              </option>
-            ))}
+            {models.map((m) => {
+              const items = getModelFilamentItems(m, filaments);
+              const modelGrams = sumFilamentGrams(items);
+              return (
+                <option key={m.id} value={m.id}>
+                  {m.name} ({Number(modelGrams.toFixed(2))}g · {m.defaultPrintHours}h)
+                </option>
+              );
+            })}
           </select>
         </div>
 
@@ -112,15 +140,15 @@ export default function OrderCalculatorForm({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label className="block text-[12px] font-medium mb-1">Filamento</label>
+            <label className="block text-[12px] font-medium mb-1">Impressora</label>
             <select
-              value={filamentId}
-              onChange={(e) => setFilamentId(e.target.value)}
+              value={printerId}
+              onChange={(e) => setPrinterId(e.target.value)}
               className="w-full px-3 py-2 text-[13px] bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600"
             >
-              {filaments.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name} ({f.material}) — {formatBRL(f.spoolPrice)}/{f.spoolWeightGrams}g
+              {printers.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.watts}W)
                 </option>
               ))}
             </select>
@@ -139,35 +167,32 @@ export default function OrderCalculatorForm({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div>
-            <label className="block text-[12px] font-medium mb-1">Filamento (g)</label>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              value={filamentGrams}
-              onChange={(e) => setFilamentGrams(e.target.value)}
-              className="w-full px-3 py-2 text-[13px] bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600"
-            />
-          </div>
+        <FilamentListEditor
+          items={orderFilaments}
+          filaments={filaments}
+          onChange={setOrderFilaments}
+          label="Filamentos do pedido"
+          showPrices
+        />
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className="block text-[12px] font-medium mb-1">Tempo (h)</label>
             <input
               type="number"
               min="0"
-              step="0.1"
+              step="0.01"
               value={printHours}
               onChange={(e) => setPrintHours(e.target.value)}
               className="w-full px-3 py-2 text-[13px] bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600"
             />
           </div>
           <div>
-            <label className="block text-[12px] font-medium mb-1">Extras (R$)</label>
+            <label className="block text-[12px] font-medium mb-1">Mão de obra (R$)</label>
             <input
               type="number"
               min="0"
-              step="0.5"
+              step="0.01"
               value={extraCost}
               onChange={(e) => setExtraCost(e.target.value)}
               className="w-full px-3 py-2 text-[13px] bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600"
@@ -178,7 +203,7 @@ export default function OrderCalculatorForm({
             <input
               type="number"
               min="0"
-              step="0.5"
+              step="0.01"
               value={salePrice}
               onChange={(e) => setSalePrice(e.target.value)}
               className="w-full px-3 py-2 text-[13px] font-semibold bg-[#FAFAFA] dark:bg-[#09090B] border border-zinc-400 dark:border-zinc-500 rounded-md focus:outline-none"
@@ -231,18 +256,18 @@ export default function OrderCalculatorForm({
           <div className="space-y-2.5 text-[13px]">
             <div className="flex justify-between">
               <span className="text-zinc-500 dark:text-zinc-400">
-                Custo de filamento ({filamentGrams}g)
+                Custo de filamento ({Number(totalGrams.toFixed(2))}g)
               </span>
               <span className="font-medium">{formatBRL(calc.filamentCost)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-zinc-500 dark:text-zinc-400">
-                Custo de energia ({printHours}h)
+                Custo de energia ({printHours}h{selectedPrinter ? ` · ${selectedPrinter.watts}W` : ''})
               </span>
               <span className="font-medium">{formatBRL(calc.energyCost)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-zinc-500 dark:text-zinc-400">Custos extras</span>
+              <span className="text-zinc-500 dark:text-zinc-400">Mão de obra</span>
               <span className="font-medium">{formatBRL(calc.extraCost)}</span>
             </div>
             <div className="pt-2.5 border-t border-[#E4E4E7] dark:border-[#27272A] flex justify-between">

@@ -2,18 +2,21 @@ import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { MODEL_ICONS } from '../../constants/defaults';
 import { getModelUrlHint } from '../../utils/model3d';
+import { getModelFilamentItems, sumFilamentGrams } from '../../utils/helpers';
+import FilamentListEditor from '../ui/FilamentListEditor';
 
 export default function ModelFormModal({ initialModel, filaments, onClose, onSave }) {
   const [name, setName] = useState(initialModel?.name || '');
   const [externalUrl, setExternalUrl] = useState(initialModel?.externalUrl || '');
   const [previewImageUrl, setPreviewImageUrl] = useState(initialModel?.previewImageUrl || '');
   const [iconType, setIconType] = useState(initialModel?.iconType || 'box');
-  const [defaultGrams, setDefaultGrams] = useState(initialModel?.defaultGrams ?? 100);
   const [defaultPrintHours, setDefaultPrintHours] = useState(
     initialModel?.defaultPrintHours ?? 3
   );
-  const [defaultFilamentId, setDefaultFilamentId] = useState(
-    initialModel?.defaultFilamentId || filaments[0]?.id || ''
+  const [defaultFilaments, setDefaultFilaments] = useState(() =>
+    initialModel
+      ? getModelFilamentItems(initialModel, filaments)
+      : [{ filamentId: filaments[0]?.id || '', grams: 100 }]
   );
   const [notes, setNotes] = useState(initialModel?.notes || '');
   const urlHint = getModelUrlHint(externalUrl);
@@ -23,15 +26,22 @@ export default function ModelFormModal({ initialModel, filaments, onClose, onSav
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          const sanitizedFilaments = defaultFilaments.map((item) => ({
+            filamentId: item.filamentId || filaments[0]?.id || '',
+            grams: Math.max(0, Number(item.grams) || 0)
+          }));
+          const totalGrams = sumFilamentGrams(sanitizedFilaments);
+
           onSave({
             ...(initialModel?.id ? { id: initialModel.id } : {}),
             name: name.trim(),
             externalUrl: externalUrl.trim(),
             previewImageUrl: previewImageUrl.trim(),
             iconType,
-            defaultGrams: Number(defaultGrams) || 0,
-            defaultPrintHours: Number(defaultPrintHours) || 0,
-            defaultFilamentId,
+            defaultGrams: Number(totalGrams.toFixed(2)),
+            defaultPrintHours: Math.max(0, Number(defaultPrintHours) || 0),
+            defaultFilamentId: sanitizedFilaments[0]?.filamentId || '',
+            defaultFilaments: sanitizedFilaments,
             notes: notes.trim()
           });
         }}
@@ -119,43 +129,23 @@ export default function ModelFormModal({ initialModel, filaments, onClose, onSav
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[12px] font-medium mb-1">Peso padrão (g)</label>
-            <input
-              type="number"
-              min="0"
-              value={defaultGrams}
-              onChange={(e) => setDefaultGrams(e.target.value)}
-              className="w-full px-3 py-2 text-[13px] bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md"
-            />
-          </div>
-          <div>
-            <label className="block text-[12px] font-medium mb-1">Tempo padrão (h)</label>
-            <input
-              type="number"
-              min="0"
-              step="0.1"
-              value={defaultPrintHours}
-              onChange={(e) => setDefaultPrintHours(e.target.value)}
-              className="w-full px-3 py-2 text-[13px] bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md"
-            />
-          </div>
-        </div>
+        <FilamentListEditor
+          items={defaultFilaments}
+          filaments={filaments}
+          onChange={setDefaultFilaments}
+          label="Filamentos padrão"
+        />
 
         <div>
-          <label className="block text-[12px] font-medium mb-1">Filamento padrão</label>
-          <select
-            value={defaultFilamentId}
-            onChange={(e) => setDefaultFilamentId(e.target.value)}
+          <label className="block text-[12px] font-medium mb-1">Tempo padrão (h)</label>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            value={defaultPrintHours}
+            onChange={(e) => setDefaultPrintHours(e.target.value)}
             className="w-full px-3 py-2 text-[13px] bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md"
-          >
-            {filaments.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name} ({f.material})
-              </option>
-            ))}
-          </select>
+          />
         </div>
 
         <div>

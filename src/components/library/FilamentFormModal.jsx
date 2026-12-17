@@ -98,6 +98,7 @@ export default function FilamentFormModal({ initialFil, onClose, onSave }) {
             <input
               type="number"
               min="1"
+              step="0.01"
               value={spoolWeightGrams}
               onChange={(e) => setSpoolWeightGrams(e.target.value)}
               className="w-full px-3 py-2 text-[13px] bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md"
@@ -108,7 +109,7 @@ export default function FilamentFormModal({ initialFil, onClose, onSave }) {
             <input
               type="number"
               min="0"
-              step="0.5"
+              step="0.01"
               value={spoolPrice}
               onChange={(e) => setSpoolPrice(e.target.value)}
               className="w-full px-3 py-2 text-[13px] bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md"

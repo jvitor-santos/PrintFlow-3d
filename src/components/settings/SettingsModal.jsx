@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
 import { X, Upload } from 'lucide-react';
 import StoreAvatar from '../ui/StoreAvatar';
-import { formatBRL } from '../../utils/helpers';
 
 export default function SettingsModal({ settings, onClose, onSave }) {
   const [studioName, setStudioName] = useState(settings.studioName);
   const [logoDataUrl, setLogoDataUrl] = useState(settings.logoDataUrl || '');
   const [kwhPrice, setKwhPrice] = useState(settings.kwhPrice);
-  const [printerWatts, setPrinterWatts] = useState(settings.printerWatts);
 
   const handleLogoUpload = (e) => {
     const file = e.target.files?.[0];
@@ -23,10 +21,10 @@ export default function SettingsModal({ settings, onClose, onSave }) {
         onSubmit={(e) => {
           e.preventDefault();
           onSave({
+            ...settings,
             studioName: studioName.trim() || 'PrintFlow 3D',
             logoDataUrl,
-            kwhPrice: Math.max(0, Number(kwhPrice) || 0),
-            printerWatts: Math.max(0, Number(printerWatts) || 0)
+            kwhPrice: Math.max(0, Number(kwhPrice) || 0)
           });
         }}
         className="bg-white dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] rounded-xl w-full max-w-sm shadow-xl p-6 space-y-4"
@@ -37,7 +35,7 @@ export default function SettingsModal({ settings, onClose, onSave }) {
               Configurações
             </h3>
             <p className="text-[12px] text-zinc-500 dark:text-zinc-400">
-              Loja e custo energético
+              Loja e tarifa de energia
             </p>
           </div>
           <button
@@ -79,37 +77,21 @@ export default function SettingsModal({ settings, onClose, onSave }) {
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[12px] font-medium mb-1">Valor do kWh (R$)</label>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              value={kwhPrice}
-              onChange={(e) => setKwhPrice(e.target.value)}
-              className="w-full px-3 py-2 text-[13px] bg-white dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md"
-            />
-          </div>
-          <div>
-            <label className="block text-[12px] font-medium mb-1">Potência média (W)</label>
-            <input
-              type="number"
-              min="0"
-              step="5"
-              value={printerWatts}
-              onChange={(e) => setPrinterWatts(e.target.value)}
-              className="w-full px-3 py-2 text-[13px] bg-white dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md"
-            />
-          </div>
+        <div>
+          <label className="block text-[12px] font-medium mb-1">Valor do kWh (R$)</label>
+          <input
+            type="number"
+            min="0"
+            step="0.01"
+            value={kwhPrice}
+            onChange={(e) => setKwhPrice(e.target.value)}
+            className="w-full px-3 py-2 text-[13px] bg-white dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md"
+          />
         </div>
 
-        <div className="text-[11px] text-zinc-500 dark:text-zinc-400 bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md p-3">
-          Custo/hora atual:{' '}
-          <strong className="text-[#18181B] dark:text-zinc-100">
-            {formatBRL((Number(printerWatts) / 1000) * Number(kwhPrice))}
-          </strong>
-        </div>
+        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md p-3">
+          A potência (W) de cada impressora é configurada na aba <strong>Impressoras</strong>.
+        </p>
 
         <div className="flex justify-end gap-2 pt-1">
           <button

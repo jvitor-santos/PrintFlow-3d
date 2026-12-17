@@ -10,7 +10,11 @@ import {
   query,
   where
 } from 'firebase/firestore';
-import { DEFAULT_FILAMENTS, DEFAULT_SETTINGS } from '../constants/defaults';
+import {
+  DEFAULT_FILAMENTS,
+  DEFAULT_PRINTERS,
+  DEFAULT_SETTINGS
+} from '../constants/defaults';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || '',
@@ -69,6 +73,26 @@ function sortByCreatedAtDesc(items) {
   });
 }
 
+async function saveSubcollectionDoc(companyId, subcollectionName, item, withCreatedAt = false) {
+  ensureFirebaseConfigured();
+  const colRef = collection(db, 'users', companyId, subcollectionName);
+  const docId = item.id || doc(colRef).id;
+  const payload = {
+    ...item,
+    id: docId,
+    ...(withCreatedAt ? { createdAt: item.createdAt || new Date().toISOString() } : {})
+  };
+  await setDoc(doc(db, 'users', companyId, subcollectionName, docId), payload, {
+    merge: true
+  });
+  return payload;
+}
+
+async function deleteSubcollectionDoc(companyId, subcollectionName, docId) {
+  ensureFirebaseConfigured();
+  await deleteDoc(doc(db, 'users', companyId, subcollectionName, docId));
+}
+
 export async function registerCompany({ storeName, email, password }) {
   ensureFirebaseConfigured();
   const normalizedEmail = email.trim().toLowerCase();
@@ -100,11 +124,14 @@ export async function registerCompany({ storeName, email, password }) {
     createdAt: new Date().toISOString()
   });
 
-  await Promise.all(
-    DEFAULT_FILAMENTS.map((fil) =>
+  await Promise.all([
+    ...DEFAULT_FILAMENTS.map((fil) =>
       setDoc(doc(db, 'users', companyId, 'filaments', fil.id), fil)
+    ),
+    ...DEFAULT_PRINTERS.map((prt) =>
+      setDoc(doc(db, 'users', companyId, 'printers', prt.id), prt)
     )
-  );
+  ]);
 
   return sanitizeCompanyUser(companyId, {
     storeName: trimmedName,
@@ -148,9 +175,10 @@ export async function fetchCompanyData(companyOrId) {
   }
 
   const companyRef = doc(db, 'users', companyId);
-  const [companySnap, filamentsSnap, modelsSnap, ordersSnap] = await Promise.all([
+  const [companySnap, filamentsSnap, printersSnap, modelsSnap, ordersSnap] = await Promise.all([
     getDoc(companyRef),
     getDocs(collection(db, 'users', companyId, 'filaments')),
+    getDocs(collection(db, 'users', companyId, 'printers')),
     getDocs(collection(db, 'users', companyId, 'models')),
     getDocs(collection(db, 'users', companyId, 'orders'))
   ]);
@@ -173,6 +201,17 @@ export async function fetchCompanyData(companyOrId) {
     );
   }
 
+  let printers = printersSnap.docs.map((d) => ({ ...d.data(), id: d.id }));
+  if (printers.length === 0) {
+    const initialPrinter = {
+      id: DEFAULT_PRINTERS[0].id,
+      name: DEFAULT_PRINTERS[0].name,
+      watts: Number(settings.printerWatts) || DEFAULT_PRINTERS[0].watts
+    };
+    printers = [initialPrinter];
+    await setDoc(doc(db, 'users', companyId, 'printers', initialPrinter.id), initialPrinter);
+  }
+
   const models = sortByCreatedAtDesc(
     modelsSnap.docs.map((d) => ({ ...d.data(), id: d.id }))
   );
@@ -183,67 +222,42 @@ export async function fetchCompanyData(companyOrId) {
   return {
     settings,
     filaments,
+    printers,
     models,
     orders
   };
 }
 
-export async function saveOrder(companyId, order) {
-  ensureFirebaseConfigured();
-  const ordersRef = collection(db, 'users', companyId, 'orders');
-  const orderId = order.id || doc(ordersRef).id;
-  const payload = {
-    ...order,
-    id: orderId,
-    createdAt: order.createdAt || new Date().toISOString()
-  };
-
-  await setDoc(doc(db, 'users', companyId, 'orders', orderId), payload, { merge: true });
-  return payload;
+export function saveOrder(companyId, order) {
+  return saveSubcollectionDoc(companyId, 'orders', order, true);
 }
 
-export async function deleteOrder(companyId, orderId) {
-  ensureFirebaseConfigured();
-  await deleteDoc(doc(db, 'users', companyId, 'orders', orderId));
+export function deleteOrder(companyId, orderId) {
+  return deleteSubcollectionDoc(companyId, 'orders', orderId);
 }
 
-export async function saveModel(companyId, model) {
-  ensureFirebaseConfigured();
-  const modelsRef = collection(db, 'users', companyId, 'models');
-  const modelId = model.id || doc(modelsRef).id;
-  const payload = {
-    ...model,
-    id: modelId,
-    createdAt: model.createdAt || new Date().toISOString()
-  };
-
-  await setDoc(doc(db, 'users', companyId, 'models', modelId), payload, { merge: true });
-  return payload;
+export function saveModel(companyId, model) {
+  return saveSubcollectionDoc(companyId, 'models', model, true);
 }
 
-export async function deleteModel(companyId, modelId) {
-  ensureFirebaseConfigured();
-  await deleteDoc(doc(db, 'users', companyId, 'models', modelId));
+export function deleteModel(companyId, modelId) {
+  return deleteSubcollectionDoc(companyId, 'models', modelId);
 }
 
-export async function saveFilament(companyId, filament) {
-  ensureFirebaseConfigured();
-  const filamentsRef = collection(db, 'users', companyId, 'filaments');
-  const filamentId = filament.id || doc(filamentsRef).id;
-  const payload = {
-    ...filament,
-    id: filamentId
-  };
-
-  await setDoc(doc(db, 'users', companyId, 'filaments', filamentId), payload, {
-    merge: true
-  });
-  return payload;
+export function saveFilament(companyId, filament) {
+  return saveSubcollectionDoc(companyId, 'filaments', filament, false);
 }
 
-export async function deleteFilament(companyId, filamentId) {
-  ensureFirebaseConfigured();
-  await deleteDoc(doc(db, 'users', companyId, 'filaments', filamentId));
+export function deleteFilament(companyId, filamentId) {
+  return deleteSubcollectionDoc(companyId, 'filaments', filamentId);
+}
+
+export function savePrinter(companyId, printer) {
+  return saveSubcollectionDoc(companyId, 'printers', printer, false);
+}
+
+export function deletePrinter(companyId, printerId) {
+  return deleteSubcollectionDoc(companyId, 'printers', printerId);
 }
 
 export async function updateCompanySettings(companyId, newSettings) {

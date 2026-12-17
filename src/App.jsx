@@ -12,15 +12,18 @@ import {
   Zap,
   Sun,
   Moon,
-  LogOut
+  LogOut,
+  Printer
 } from 'lucide-react';
 import {
   SESSION_KEY,
   THEME_KEY,
   DEFAULT_SETTINGS,
-  DEFAULT_FILAMENTS
+  DEFAULT_FILAMENTS,
+  DEFAULT_PRINTERS
 } from './constants/defaults';
 import { calculateCosts } from './utils/calculations';
+import { getOrderFilamentItems, sumFilamentGrams } from './utils/helpers';
 import {
   registerCompany,
   loginCompany,
@@ -31,6 +34,8 @@ import {
   deleteModel,
   saveFilament,
   deleteFilament,
+  savePrinter,
+  deletePrinter,
   updateCompanySettings
 } from './services/firebase';
 import StoreAvatar from './components/ui/StoreAvatar';
@@ -39,6 +44,7 @@ import KanbanView from './components/kanban/KanbanView';
 import OrderDrawer from './components/kanban/OrderDrawer';
 import OrderCalculatorForm from './components/calculator/OrderCalculatorForm';
 import LibraryView from './components/library/LibraryView';
+import PrintersView from './components/printers/PrintersView';
 import ModelPreviewModal from './components/library/ModelPreviewModal';
 import ReportsView from './components/reports/ReportsView';
 import SettingsModal from './components/settings/SettingsModal';
@@ -51,6 +57,7 @@ function getInitialData(user) {
       logoDataUrl: user?.logoDataUrl || ''
     },
     filaments: DEFAULT_FILAMENTS,
+    printers: DEFAULT_PRINTERS,
     models: [],
     orders: []
   };
@@ -89,7 +96,8 @@ export default function App() {
   const [loadingData, setLoadingData] = useState(false);
 
   const [activeTab, setActiveTab] = useState('kanban'); // kanban | calculator | library | reports
-  const [libraryTab, setLibraryTab] = useState('models'); // models | filaments
+  const [libraryTab, setLibraryTab] = useState('models'); // models | filaments | printers
+  const [selectedPrinterId, setSelectedPrinterId] = useState('all');
 
   // UI Overlays
   const [showOrderModal, setShowOrderModal] = useState(false);
@@ -163,6 +171,7 @@ export default function App() {
     const user = await loginCompany({ email, password });
     persistSessionUser(user);
     setActiveTab('kanban');
+    setSelectedPrinterId('all');
     setDrawerOrder(null);
   };
 
@@ -170,6 +179,7 @@ export default function App() {
     const newUser = await registerCompany({ storeName, email, password });
     persistSessionUser(newUser);
     setActiveTab('kanban');
+    setSelectedPrinterId('all');
     setDrawerOrder(null);
     showToast(`Loja "${newUser.storeName}" criada com sucesso!`);
   };
@@ -179,6 +189,7 @@ export default function App() {
     setData(getInitialData(null));
     setDrawerOrder(null);
     setShowSettings(false);
+    setSelectedPrinterId('all');
     try {
       localStorage.removeItem(SESSION_KEY);
     } catch (e) {
@@ -189,6 +200,8 @@ export default function App() {
   // Helpers
   const getFilament = (id) =>
     data.filaments.find((f) => f.id === id) || data.filaments[0] || null;
+  const getPrinter = (id) =>
+    data.printers.find((p) => p.id === id) || data.printers[0] || null;
   const getModel = (id) => data.models.find((m) => m.id === id) || null;
 
   // CRUD Pedidos / Vendas
@@ -361,6 +374,53 @@ export default function App() {
     }
   };
 
+  // CRUD Impressoras
+  const handleSavePrinter = async (printer) => {
+    if (!currentUser) return;
+    try {
+      if (printer.id) {
+        const saved = await savePrinter(currentUser.id, printer);
+        setData((prev) => ({
+          ...prev,
+          printers: prev.printers.map((p) => (p.id === saved.id ? saved : p))
+        }));
+        showToast('Impressora atualizada.');
+      } else {
+        const saved = await savePrinter(currentUser.id, printer);
+        setData((prev) => ({
+          ...prev,
+          printers: [...prev.printers, saved]
+        }));
+        showToast('Impressora cadastrada.');
+      }
+    } catch (err) {
+      console.error('Erro ao salvar impressora:', err);
+      showToast(err?.message || 'Erro ao salvar impressora.');
+    }
+  };
+
+  const handleDeletePrinter = async (id) => {
+    if (!currentUser) return;
+    if (data.printers.length <= 1) {
+      showToast('Mantenha ao menos 1 impressora cadastrada.');
+      return;
+    }
+    try {
+      await deletePrinter(currentUser.id, id);
+      setData((prev) => ({
+        ...prev,
+        printers: prev.printers.filter((p) => p.id !== id)
+      }));
+      if (selectedPrinterId === id) {
+        setSelectedPrinterId('all');
+      }
+      showToast('Impressora removida.');
+    } catch (err) {
+      console.error('Erro ao remover impressora:', err);
+      showToast(err?.message || 'Erro ao remover impressora.');
+    }
+  };
+
   // Relatórios Financeiros
   const reportSummary = useMemo(() => {
     let revenue = 0;
@@ -370,10 +430,14 @@ export default function App() {
     let totalHours = 0;
 
     const rows = data.orders.map((order) => {
-      const fil = data.filaments.find((f) => f.id === order.filamentId) || data.filaments[0];
+      const orderItems = getOrderFilamentItems(order, data.filaments);
+      const orderGrams = sumFilamentGrams(orderItems);
+      const prt = data.printers.find((p) => p.id === order.printerId) || data.printers[0];
+
       const calc = calculateCosts({
-        filament: fil,
-        filamentGrams: order.filamentGrams,
+        filamentItems: orderItems,
+        filaments: data.filaments,
+        printer: prt,
         printHours: order.printHours,
         extraCost: order.extraCost,
         salePrice: order.salePrice,
@@ -383,11 +447,12 @@ export default function App() {
       revenue += Number(order.salePrice) || 0;
       totalCost += calc.totalCost;
       profit += calc.profit;
-      totalGrams += Number(order.filamentGrams) || 0;
+      totalGrams += orderGrams;
       totalHours += Number(order.printHours) || 0;
 
       return {
         ...order,
+        totalGrams: orderGrams,
         calc
       };
     });
@@ -412,7 +477,7 @@ export default function App() {
       rows,
       chartData
     };
-  }, [data.orders, data.filaments, data.settings]);
+  }, [data.orders, data.filaments, data.printers, data.settings]);
 
   const handleExportCSV = () => {
     const header = [
@@ -423,7 +488,7 @@ export default function App() {
       'Horas',
       'Custo Filamento',
       'Custo Energia',
-      'Extras',
+      'Mão de obra',
       'Custo Total',
       'Venda',
       'Lucro'
@@ -432,7 +497,7 @@ export default function App() {
       `"${(r.title || '').replace(/"/g, '""')}"`,
       `"${(r.customerName || '').replace(/"/g, '""')}"`,
       r.status === 'done' ? 'Feito' : r.status === 'doing' ? 'Fazendo' : 'A Fazer',
-      r.filamentGrams,
+      r.totalGrams ?? r.filamentGrams,
       r.printHours,
       r.calc.filamentCost.toFixed(2),
       r.calc.energyCost.toFixed(2),
@@ -458,6 +523,7 @@ export default function App() {
     { id: 'kanban', label: 'Produção', icon: LayoutGrid },
     { id: 'calculator', label: 'Calculadora', icon: Calculator },
     { id: 'library', label: 'Biblioteca', icon: Layers },
+    { id: 'printers', label: 'Impressoras', icon: Printer },
     { id: 'reports', label: 'Relatórios', icon: BarChart3 }
   ];
 
@@ -542,7 +608,7 @@ export default function App() {
             <div className="px-3 py-2 rounded-md bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center justify-between mb-1">
               <span className="flex items-center gap-1.5 truncate">
                 <Zap className="w-3 h-3 text-zinc-400 shrink-0" />
-                {data.settings.printerWatts}W · R${' '}
+                {data.printers.length} imp. · R${' '}
                 {Number(data.settings.kwhPrice).toFixed(2).replace('.', ',')}/kWh
               </span>
             </div>
@@ -577,6 +643,7 @@ export default function App() {
                 {activeTab === 'kanban' && 'Produção'}
                 {activeTab === 'calculator' && 'Nova Venda & Calculadora'}
                 {activeTab === 'library' && 'Modelos & Filamentos'}
+                {activeTab === 'printers' && 'Impressoras'}
                 {activeTab === 'reports' && 'Relatórios Financeiros'}
               </h1>
             </div>
@@ -642,7 +709,11 @@ export default function App() {
                         (o.customerName || '').toLowerCase().includes(q)
                       );
                     })}
-                    getFilament={getFilament}
+                    filaments={data.filaments}
+                    printers={data.printers}
+                    selectedPrinterId={selectedPrinterId}
+                    onSelectPrinter={setSelectedPrinterId}
+                    getPrinter={getPrinter}
                     getModel={getModel}
                     settings={data.settings}
                     onMoveOrder={handleMoveOrder}
@@ -659,13 +730,14 @@ export default function App() {
                   <div className="max-w-4xl mx-auto">
                     <div className="mb-6">
                       <p className="text-[13px] text-zinc-500 dark:text-zinc-400">
-                        Calcule o custo real de filamento e energia elétrica com base nas
-                        configurações da sua impressora e registre a venda direto no Kanban.
+                        Calcule o custo real de filamento e energia elétrica com base na
+                        impressora escolhida e registre a venda direto no Kanban.
                       </p>
                     </div>
                     <OrderCalculatorForm
                       models={data.models}
                       filaments={data.filaments}
+                      printers={data.printers}
                       settings={data.settings}
                       onSave={async (payload) => {
                         await handleSaveOrder(payload);
@@ -689,6 +761,20 @@ export default function App() {
                   />
                 )}
 
+                {activeTab === 'printers' && (
+                  <PrintersView
+                    printers={data.printers}
+                    orders={data.orders}
+                    settings={data.settings}
+                    onSavePrinter={handleSavePrinter}
+                    onDeletePrinter={handleDeletePrinter}
+                    onOpenKanban={(printerId) => {
+                      setSelectedPrinterId(printerId);
+                      setActiveTab('kanban');
+                    }}
+                  />
+                )}
+
                 {activeTab === 'reports' && (
                   <ReportsView
                     summary={reportSummary}
@@ -704,7 +790,7 @@ export default function App() {
         </div>
 
         {/* BARRA INFERIOR MOBILE */}
-        <nav className="no-print md:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-[#111113]/95 backdrop-blur-md border-t border-[#E4E4E7] dark:border-[#27272A] flex items-center justify-around px-2 py-2 z-30">
+        <nav className="no-print md:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-[#111113]/95 backdrop-blur-md border-t border-[#E4E4E7] dark:border-[#27272A] flex items-center justify-around px-1 py-2 z-30">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -712,7 +798,7 @@ export default function App() {
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-md text-[10px] font-medium transition-colors ${
+                className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-md text-[10px] font-medium transition-colors ${
                   isActive ? 'text-[#18181B] dark:text-zinc-100' : 'text-zinc-400'
                 }`}
               >
@@ -751,6 +837,7 @@ export default function App() {
                   initialOrder={editingOrder}
                   models={data.models}
                   filaments={data.filaments}
+                  printers={data.printers}
                   settings={data.settings}
                   onCancel={() => {
                     setShowOrderModal(false);
@@ -768,6 +855,8 @@ export default function App() {
           <ModelPreviewModal
             model={previewModel}
             filament={getFilament(previewModel.defaultFilamentId)}
+            filaments={data.filaments}
+            printer={getPrinter()}
             settings={data.settings}
             onClose={() => setPreviewModel(null)}
           />
@@ -778,7 +867,8 @@ export default function App() {
           <OrderDrawer
             order={drawerOrder}
             model={getModel(drawerOrder.modelId)}
-            filament={getFilament(drawerOrder.filamentId)}
+            filaments={data.filaments}
+            printer={getPrinter(drawerOrder.printerId)}
             settings={data.settings}
             onClose={() => setDrawerOrder(null)}
             onMove={handleMoveOrder}

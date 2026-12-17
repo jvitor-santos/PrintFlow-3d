@@ -3,7 +3,13 @@ import { Plus, Link2, Eye, Edit3, Trash2 } from 'lucide-react';
 import ModelThumb from '../ui/ModelThumb';
 import ModelFormModal from './ModelFormModal';
 import FilamentFormModal from './FilamentFormModal';
-import { getDomainFromUrl, formatBRL } from '../../utils/helpers';
+import {
+  getDomainFromUrl,
+  formatBRL,
+  getModelFilamentItems,
+  resolveFilamentsSummary,
+  sumFilamentGrams
+} from '../../utils/helpers';
 
 export default function LibraryView({
   libraryTab,
@@ -72,8 +78,11 @@ export default function LibraryView({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {models.map((mod) => {
-              const fil = filaments.find((f) => f.id === mod.defaultFilamentId);
+              const items = getModelFilamentItems(mod, filaments);
+              const resolvedItems = resolveFilamentsSummary(items, filaments);
+              const totalGrams = sumFilamentGrams(items);
               const domain = getDomainFromUrl(mod.externalUrl);
+
               return (
                 <div
                   key={mod.id}
@@ -85,22 +94,32 @@ export default function LibraryView({
                       <h3 className="text-[13px] font-semibold text-[#18181B] dark:text-zinc-100 truncate">
                         {mod.name}
                       </h3>
-                      <div className="flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
-                        <span>{mod.defaultGrams}g</span>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
+                        <span>{Number(totalGrams.toFixed(2))}g</span>
                         <span>·</span>
                         <span>{mod.defaultPrintHours}h</span>
-                        {fil && (
-                          <>
-                            <span>·</span>
-                            <span className="inline-flex items-center gap-1">
-                              <span
-                                className="w-2 h-2 rounded-full border border-zinc-300 dark:border-zinc-600"
-                                style={{ backgroundColor: fil.colorHex }}
-                              />
-                              {fil.material}
-                            </span>
-                          </>
-                        )}
+                        <span>·</span>
+                        <span className="inline-flex items-center gap-1.5 flex-wrap">
+                          {resolvedItems.map(
+                            (entry, idx) =>
+                              entry.filament && (
+                                <span
+                                  key={`${entry.filamentId}-${idx}`}
+                                  className="inline-flex items-center gap-1"
+                                  title={`${entry.filament.name} (${entry.grams}g)`}
+                                >
+                                  <span
+                                    className="w-2 h-2 rounded-full border border-zinc-300 dark:border-zinc-600"
+                                    style={{ backgroundColor: entry.filament.colorHex }}
+                                  />
+                                  <span>
+                                    {entry.filament.material}
+                                    {resolvedItems.length > 1 ? ` ${entry.grams}g` : ''}
+                                  </span>
+                                </span>
+                              )
+                          )}
+                        </span>
                       </div>
                       {domain && (
                         <span className="inline-flex items-center gap-1 text-[10px] text-zinc-400 mt-1.5">

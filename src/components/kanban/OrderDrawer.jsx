@@ -1,12 +1,18 @@
 import React from 'react';
-import { X, Eye, ArrowUpRight, Edit3, Trash2 } from 'lucide-react';
+import { X, Eye, ArrowUpRight, Edit3, Trash2, Printer } from 'lucide-react';
 import { calculateCosts } from '../../utils/calculations';
-import { formatBRL } from '../../utils/helpers';
+import {
+  formatBRL,
+  getOrderFilamentItems,
+  resolveFilamentsSummary,
+  sumFilamentGrams
+} from '../../utils/helpers';
 
 export default function OrderDrawer({
   order,
   model,
-  filament,
+  filaments = [],
+  printer,
   settings,
   onClose,
   onMove,
@@ -14,9 +20,14 @@ export default function OrderDrawer({
   onEdit,
   onDelete
 }) {
+  const orderItems = getOrderFilamentItems(order, filaments);
+  const resolvedItems = resolveFilamentsSummary(orderItems, filaments);
+  const totalGrams = sumFilamentGrams(orderItems);
+
   const calc = calculateCosts({
-    filament,
-    filamentGrams: order.filamentGrams,
+    filamentItems: orderItems,
+    filaments,
+    printer,
     printHours: order.printHours,
     extraCost: order.extraCost,
     salePrice: order.salePrice,
@@ -76,11 +87,49 @@ export default function OrderDrawer({
             </div>
           </div>
 
+          {/* Impressora e Filamentos */}
+          <div className="p-4 rounded-xl bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] space-y-2.5 text-[12px]">
+            {printer && (
+              <div className="flex items-center justify-between">
+                <span className="text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+                  <Printer className="w-3.5 h-3.5 text-zinc-400" />
+                  Impressora
+                </span>
+                <span className="font-medium">
+                  {printer.name} ({printer.watts}W)
+                </span>
+              </div>
+            )}
+            <div className="space-y-1.5 pt-1">
+              <span className="block text-[11px] text-zinc-500 dark:text-zinc-400">
+                Filamentos utilizados
+              </span>
+              {resolvedItems.map(
+                (entry, idx) =>
+                  entry.filament && (
+                    <div
+                      key={`${entry.filament.id}-${idx}`}
+                      className="flex items-center justify-between"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full border border-zinc-300 dark:border-zinc-600"
+                          style={{ backgroundColor: entry.filament.colorHex }}
+                        />
+                        {entry.filament.name} ({entry.filament.material})
+                      </span>
+                      <span className="font-medium">{entry.grams}g</span>
+                    </div>
+                  )
+              )}
+            </div>
+          </div>
+
           {/* Financeiro */}
           <div className="p-4 rounded-xl bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] space-y-2 text-[13px]">
             <div className="flex justify-between">
               <span className="text-zinc-500 dark:text-zinc-400">
-                Filamento ({order.filamentGrams}g)
+                Filamento ({Number(totalGrams.toFixed(2))}g)
               </span>
               <span>{formatBRL(calc.filamentCost)}</span>
             </div>
@@ -91,7 +140,7 @@ export default function OrderDrawer({
               <span>{formatBRL(calc.energyCost)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-zinc-500 dark:text-zinc-400">Extras</span>
+              <span className="text-zinc-500 dark:text-zinc-400">Mão de obra</span>
               <span>{formatBRL(calc.extraCost)}</span>
             </div>
             <div className="pt-2 border-t border-[#E4E4E7] dark:border-[#27272A] flex justify-between font-medium">
@@ -122,15 +171,23 @@ export default function OrderDrawer({
               <button
                 onClick={() =>
                   onPreviewModel(
-                    model || {
-                      name: order.title,
-                      externalUrl: order.modelUrl,
-                      defaultGrams: order.filamentGrams,
-                      defaultPrintHours: order.printHours,
-                      defaultFilamentId: order.filamentId,
-                      notes: order.notes,
-                      iconType: 'box'
-                    }
+                    model
+                      ? {
+                          ...model,
+                          defaultFilaments: orderItems,
+                          defaultFilamentId: orderItems[0]?.filamentId,
+                          defaultGrams: totalGrams
+                        }
+                      : {
+                          name: order.title,
+                          externalUrl: order.modelUrl,
+                          defaultGrams: totalGrams,
+                          defaultPrintHours: order.printHours,
+                          defaultFilamentId: orderItems[0]?.filamentId,
+                          defaultFilaments: orderItems,
+                          notes: order.notes,
+                          iconType: 'box'
+                        }
                   )
                 }
                 className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors text-[12px] font-medium cursor-pointer"

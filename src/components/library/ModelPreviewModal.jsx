@@ -1,19 +1,53 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Link2, ExternalLink } from 'lucide-react';
 import ModelThumb from '../ui/ModelThumb';
 import Model3DViewer from './Model3DViewer';
 import { calculateCosts } from '../../utils/calculations';
-import { getDomainFromUrl, formatBRL } from '../../utils/helpers';
+import {
+  getDomainFromUrl,
+  formatBRL,
+  getModelFilamentItems,
+  resolveFilamentsSummary,
+  sumFilamentGrams
+} from '../../utils/helpers';
 import { resolveModel3DSource } from '../../utils/model3d';
 
-export default function ModelPreviewModal({ model, filament, settings, onClose }) {
+export default function ModelPreviewModal({
+  model,
+  filament,
+  filaments = [],
+  printer,
+  settings,
+  onClose
+}) {
   const domain = getDomainFromUrl(model.externalUrl);
   const source = resolveModel3DSource(model.externalUrl);
   const canRender3D = source.kind === 'drive-file' || source.kind === 'direct-3d';
 
+  const allFilaments = filaments.length > 0 ? filaments : filament ? [filament] : [];
+  const filamentItems = getModelFilamentItems(model, allFilaments);
+  const resolvedItems = resolveFilamentsSummary(filamentItems, allFilaments);
+  const totalGrams = sumFilamentGrams(filamentItems);
+
+  const [activeFilamentId, setActiveFilamentId] = useState(
+    resolvedItems[0]?.filament?.id || filament?.id || ''
+  );
+
+  useEffect(() => {
+    setActiveFilamentId(resolvedItems[0]?.filament?.id || filament?.id || '');
+  }, [model]);
+
+  const activeFilament =
+    allFilaments.find((f) => f.id === activeFilamentId) ||
+    resolvedItems[0]?.filament ||
+    filament ||
+    null;
+
   const est = calculateCosts({
+    filamentItems,
+    filaments: allFilaments,
     filament,
-    filamentGrams: model.defaultGrams,
+    printer,
     printHours: model.defaultPrintHours,
     extraCost: 0,
     salePrice: 0,
@@ -43,14 +77,34 @@ export default function ModelPreviewModal({ model, filament, settings, onClose }
                     {domain}
                   </span>
                 )}
-                {filament && (
-                  <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    <span
-                      className="w-2 h-2 rounded-full border border-zinc-300 dark:border-zinc-600"
-                      style={{ backgroundColor: filament.colorHex }}
-                    />
-                    {filament.name}
-                  </span>
+                {resolvedItems.map(
+                  (entry, idx) =>
+                    entry.filament && (
+                      <button
+                        key={`${entry.filament.id}-${idx}`}
+                        type="button"
+                        onClick={() => setActiveFilamentId(entry.filament.id)}
+                        title={
+                          canRender3D
+                            ? `Visualizar na cor ${entry.filament.name}`
+                            : entry.filament.name
+                        }
+                        className={`inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded transition-colors ${
+                          canRender3D ? 'cursor-pointer' : ''
+                        } ${
+                          activeFilament?.id === entry.filament.id && resolvedItems.length > 1
+                            ? 'bg-[#F4F4F5] dark:bg-[#1C1C1F] text-[#18181B] dark:text-zinc-100 font-medium'
+                            : 'text-zinc-500 dark:text-zinc-400'
+                        }`}
+                      >
+                        <span
+                          className="w-2 h-2 rounded-full border border-zinc-300 dark:border-zinc-600"
+                          style={{ backgroundColor: entry.filament.colorHex }}
+                        />
+                        {entry.filament.name}
+                        {resolvedItems.length > 1 ? ` (${entry.grams}g)` : ''}
+                      </button>
+                    )
                 )}
               </div>
             </div>
@@ -67,7 +121,7 @@ export default function ModelPreviewModal({ model, filament, settings, onClose }
           <Model3DViewer
             sourceUrl={source.fetchUrl}
             initialExtension={source.extension}
-            colorHex={filament?.colorHex}
+            colorHex={activeFilament?.colorHex}
           />
         ) : (
           source.reason && (
@@ -80,7 +134,9 @@ export default function ModelPreviewModal({ model, filament, settings, onClose }
         <div className="grid grid-cols-3 gap-2.5 text-center">
           <div className="p-3 rounded-lg bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A]">
             <span className="block text-[10px] text-zinc-400 uppercase">Filamento</span>
-            <span className="text-[13px] font-semibold">{model.defaultGrams}g</span>
+            <span className="text-[13px] font-semibold">
+              {Number(totalGrams.toFixed(2))}g
+            </span>
           </div>
           <div className="p-3 rounded-lg bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A]">
             <span className="block text-[10px] text-zinc-400 uppercase">Tempo</span>

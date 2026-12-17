@@ -20,6 +20,14 @@ export const DEFAULT_SETTINGS = {
   logoDataUrl: ''
 };
 
+export const DEFAULT_PRINTERS = [
+  {
+    id: 'prt-1',
+    name: 'Impressora Principal',
+    watts: 150
+  }
+];
+
 export const DEFAULT_FILAMENTS = [
   {
     id: 'fil-1',
@@ -69,6 +77,7 @@ export const DEFAULT_MODELS = [
     defaultGrams: 145,
     defaultPrintHours: 4.5,
     defaultFilamentId: 'fil-4',
+    defaultFilaments: [{ filamentId: 'fil-4', grams: 145 }],
     notes: 'Altura de camada 0.20mm, modo vaso ou 3 paredes.'
   },
   {
@@ -80,6 +89,7 @@ export const DEFAULT_MODELS = [
     defaultGrams: 210,
     defaultPrintHours: 6.2,
     defaultFilamentId: 'fil-1',
+    defaultFilaments: [{ filamentId: 'fil-1', grams: 210 }],
     notes: 'PETG ou PLA+ com 25% de preenchimento giroide.'
   },
   {
@@ -91,6 +101,7 @@ export const DEFAULT_MODELS = [
     defaultGrams: 115,
     defaultPrintHours: 3.1,
     defaultFilamentId: 'fil-3',
+    defaultFilaments: [{ filamentId: 'fil-3', grams: 115 }],
     notes: 'Imprimir sem suporte. Adicionar ímãs 6x2mm na base.'
   },
   {
@@ -102,6 +113,7 @@ export const DEFAULT_MODELS = [
     defaultGrams: 280,
     defaultPrintHours: 9.5,
     defaultFilamentId: 'fil-2',
+    defaultFilaments: [{ filamentId: 'fil-2', grams: 280 }],
     notes: 'Usar bico 0.4mm e lâmpada LED fria.'
   }
 ];
@@ -112,10 +124,12 @@ export const DEFAULT_ORDERS = [
     title: 'Vaso Espiral Minimalista 18cm',
     customerName: 'Camila Rocha',
     status: 'todo',
+    printerId: 'prt-1',
     modelId: 'mod-1',
     modelUrl: 'https://makerworld.com',
     filamentId: 'fil-4',
     filamentGrams: 145,
+    filaments: [{ filamentId: 'fil-4', grams: 145 }],
     printHours: 4.5,
     extraCost: 5,
     salePrice: 79,
@@ -127,10 +141,12 @@ export const DEFAULT_ORDERS = [
     title: 'Suporte Vertical para MacBook',
     customerName: 'Lucas Mendes',
     status: 'doing',
+    printerId: 'prt-1',
     modelId: 'mod-2',
     modelUrl: 'https://www.printables.com',
     filamentId: 'fil-1',
     filamentGrams: 210,
+    filaments: [{ filamentId: 'fil-1', grams: 210 }],
     printHours: 6.2,
     extraCost: 4,
     salePrice: 95,
@@ -142,10 +158,12 @@ export const DEFAULT_ORDERS = [
     title: 'Luminária Cogumelo Plissada',
     customerName: 'Ana Paula Silva',
     status: 'done',
+    printerId: 'prt-1',
     modelId: 'mod-4',
     modelUrl: 'https://makerworld.com',
     filamentId: 'fil-2',
     filamentGrams: 280,
+    filaments: [{ filamentId: 'fil-2', grams: 280 }],
     printHours: 9.5,
     extraCost: 18,
     salePrice: 149,

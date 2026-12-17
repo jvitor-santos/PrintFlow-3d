@@ -42,10 +42,10 @@ export default function ReportsView({ summary, theme, onExportCSV }) {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] rounded-xl p-4">
           <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wide">
-            Faturamento
+            Filamento Gasto
           </span>
           <p className="text-[22px] font-semibold mt-1 tracking-tight">
-            {formatBRL(summary.revenue)}
+            {(summary.totalGrams / 1000).toFixed(2)} kg
           </p>
         </div>
         <div className="bg-white dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] rounded-xl p-4">
@@ -58,6 +58,14 @@ export default function ReportsView({ summary, theme, onExportCSV }) {
         </div>
         <div className="bg-white dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] rounded-xl p-4">
           <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wide">
+            Faturamento
+          </span>
+          <p className="text-[22px] font-semibold mt-1 tracking-tight">
+            {formatBRL(summary.revenue)}
+          </p>
+        </div>
+        <div className="bg-white dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] rounded-xl p-4">
+          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wide">
             Lucro Líquido
           </span>
           <p
@@ -66,14 +74,6 @@ export default function ReportsView({ summary, theme, onExportCSV }) {
             }`}
           >
             {formatBRL(summary.profit)}
-          </p>
-        </div>
-        <div className="bg-white dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] rounded-xl p-4">
-          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wide">
-            Filamento Gasto
-          </span>
-          <p className="text-[22px] font-semibold mt-1 tracking-tight">
-            {(summary.totalGrams / 1000).toFixed(2)} kg
           </p>
         </div>
       </div>
@@ -133,6 +133,7 @@ export default function ReportsView({ summary, theme, onExportCSV }) {
                 <th className="px-4 py-3 font-medium">Cliente</th>
                 <th className="px-4 py-3 font-medium text-right">Filamento</th>
                 <th className="px-4 py-3 font-medium text-right">Energia</th>
+                <th className="px-4 py-3 font-medium text-right">Horas Imp.</th>
                 <th className="px-4 py-3 font-medium text-right">Venda</th>
                 <th className="px-4 py-3 font-medium text-right">Lucro</th>
               </tr>
@@ -140,7 +141,7 @@ export default function ReportsView({ summary, theme, onExportCSV }) {
             <tbody className="divide-y divide-[#F4F4F5] dark:divide-[#27272A]">
               {summary.rows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-zinc-400">
+                  <td colSpan={7} className="px-4 py-8 text-center text-zinc-400">
                     Nenhuma venda registrada ainda.
                   </td>
                 </tr>
@@ -153,6 +154,9 @@ export default function ReportsView({ summary, theme, onExportCSV }) {
                     </td>
                     <td className="px-4 py-3 text-right">{formatBRL(r.calc.filamentCost)}</td>
                     <td className="px-4 py-3 text-right">{formatBRL(r.calc.energyCost)}</td>
+                    <td className="px-4 py-3 text-right text-zinc-500 dark:text-zinc-400">
+                      {Number((Number(r.printHours) || 0).toFixed(2))}h
+                    </td>
                     <td className="px-4 py-3 text-right font-medium">{formatBRL(r.salePrice)}</td>
                     <td
                       className={`px-4 py-3 text-right font-semibold ${

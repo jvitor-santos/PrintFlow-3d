@@ -16,9 +16,25 @@ export function getDomainFromUrl(url) {
   }
 }
 
+export function truncateDecimals(value, decimals = 2) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num === 0) return 0;
+  const sign = num < 0 ? -1 : 1;
+  const fixed = Math.abs(num).toFixed(10);
+  const [intPart, decPart = ''] = fixed.split('.');
+  const truncatedStr = `${intPart}.${decPart.slice(0, decimals)}`;
+  const result = sign * Number(truncatedStr);
+  return Object.is(result, -0) ? 0 : result;
+}
+
+export function toTruncatedCents(value) {
+  const truncated = truncateDecimals(value, 2);
+  return Math.round(truncated * 100);
+}
+
 export function formatBRL(value) {
-  const num = Number(value) || 0;
-  return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const truncated = truncateDecimals(value, 2);
+  return truncated.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
 export function splitDurationHours(printHours) {

@@ -7,7 +7,8 @@ import {
   XAxis,
   YAxis,
   Tooltip,
-  CartesianGrid
+  CartesianGrid,
+  Legend
 } from 'recharts';
 import { calculateCosts } from '../../utils/calculations';
 import {
@@ -16,8 +17,55 @@ import {
   formatDuration,
   getOrderFilamentItems,
   sumFilamentGrams,
-  toLocalDateKey
+  toLocalDateKey,
+  toTruncatedCents,
+  truncateDecimals
 } from '../../utils/helpers';
+
+function ChartTooltip({ active, payload, isDark }) {
+  if (!active || !payload || payload.length === 0) return null;
+  const point = payload[0]?.payload;
+  return (
+    <div
+      className={`rounded-lg border px-3 py-2 text-[12px] shadow-md ${
+        isDark
+          ? 'bg-[#18181B] border-[#27272A] text-zinc-100'
+          : 'bg-white border-[#E4E4E7] text-[#18181B]'
+      }`}
+    >
+      <p className="font-semibold mb-1">{point?.fullName || point?.name}</p>
+      {typeof point?.count === 'number' && (
+        <p className="text-[11px] text-zinc-400 mb-1.5">
+          {point.count} {point.count === 1 ? 'pedido' : 'pedidos'}
+        </p>
+      )}
+      <div className="space-y-0.5">
+        {payload.map((entry) => (
+          <div key={entry.dataKey} className="flex items-center justify-between gap-4">
+            <span className="inline-flex items-center gap-1.5 text-zinc-500 dark:text-zinc-400">
+              <span
+                className="w-2 h-2 rounded-full"
+                style={{ backgroundColor: entry.color }}
+              />
+              {entry.name}
+            </span>
+            <span className="font-medium">{formatBRL(entry.value)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function formatDateBucketLabel(key, isMonthly) {
+  if (!key || key === 'sem-data') return 'Sem data';
+  if (isMonthly) {
+    const [y, m] = key.split('-');
+    return `${m}/${y}`;
+  }
+  const [, m, d] = key.split('-');
+  return `${d}/${m}`;
+}
 
 export default function ReportsView({
   orders = [],
@@ -34,14 +82,15 @@ export default function ReportsView({
   const [nameQuery, setNameQuery] = useState('');
   const [filamentFilterId, setFilamentFilterId] = useState('all');
   const [deselectedIds, setDeselectedIds] = useState([]);
+  const [chartMode, setChartMode] = useState('date'); // 'date' | 'product'
 
   const allRows = useMemo(() => {
     return orders.map((order) => {
       const orderItems = getOrderFilamentItems(order, filaments);
-      const orderGrams = sumFilamentGrams(orderItems);
+      const orderGrams = truncateDecimals(sumFilamentGrams(orderItems), 2);
       const prt = printers.find((p) => p.id === order.printerId) || printers[0];
 
-      const calc = calculateCosts({
+      const rawCalc = calculateCosts({
         filamentItems: orderItems,
         filaments,
         printer: prt,
@@ -51,12 +100,34 @@ export default function ReportsView({
         settings
       });
 
+      const filamentCents = toTruncatedCents(rawCalc.filamentCost);
+      const energyCents = toTruncatedCents(rawCalc.energyCost);
+      const extraCents = toTruncatedCents(rawCalc.extraCost);
+      const saleCents = toTruncatedCents(order.salePrice);
+      const totalCostCents = filamentCents + energyCents + extraCents;
+      const profitCents = saleCents - totalCostCents;
+
       return {
         ...order,
         orderItems,
         totalGrams: orderGrams,
         dateKey: toLocalDateKey(order.createdAt),
-        calc
+        cents: {
+          filament: filamentCents,
+          energy: energyCents,
+          extra: extraCents,
+          totalCost: totalCostCents,
+          sale: saleCents,
+          profit: profitCents
+        },
+        calc: {
+          filamentCost: filamentCents / 100,
+          energyCost: energyCents / 100,
+          extraCost: extraCents / 100,
+          totalCost: totalCostCents / 100,
+          salePrice: saleCents / 100,
+          profit: profitCents / 100
+        }
       };
     });
   }, [orders, filaments, printers, settings]);
@@ -95,39 +166,103 @@ export default function ReportsView({
   );
 
   const summary = useMemo(() => {
-    let revenue = 0;
-    let totalCost = 0;
-    let profit = 0;
+    let revenueCents = 0;
+    let totalCostCents = 0;
+    let profitCents = 0;
     let totalGrams = 0;
     let totalHours = 0;
 
     for (const r of selectedRows) {
-      revenue += Number(r.salePrice) || 0;
-      totalCost += r.calc.totalCost;
-      profit += r.calc.profit;
+      revenueCents += r.cents.sale;
+      totalCostCents += r.cents.totalCost;
+      profitCents += r.cents.profit;
       totalGrams += r.totalGrams;
       totalHours += Number(r.printHours) || 0;
     }
 
-    const chartData = selectedRows
-      .slice(0, 8)
-      .reverse()
-      .map((r) => ({
-        name: r.title.length > 14 ? r.title.slice(0, 14) + '…' : r.title,
-        Faturamento: Number((Number(r.salePrice) || 0).toFixed(2)),
-        Custo: Number(r.calc.totalCost.toFixed(2)),
-        Lucro: Number(r.calc.profit.toFixed(2))
+    const totalKgTruncated = truncateDecimals(totalGrams / 1000, 2);
+
+    // Chart data grouped by date (daily, or monthly when > 20 distinct days)
+    const distinctDays = new Set(selectedRows.map((r) => r.dateKey || 'sem-data'));
+    const useMonthly = distinctDays.size > 20;
+    const dateGroups = new Map();
+
+    for (const r of selectedRows) {
+      const rawKey = r.dateKey || 'sem-data';
+      const bucketKey = useMonthly && rawKey !== 'sem-data' ? rawKey.slice(0, 7) : rawKey;
+      const existing = dateGroups.get(bucketKey) || {
+        key: bucketKey,
+        name: formatDateBucketLabel(bucketKey, useMonthly),
+        fullName: formatDateBucketLabel(bucketKey, useMonthly),
+        count: 0,
+        revenueCents: 0,
+        costCents: 0,
+        profitCents: 0
+      };
+      existing.count += 1;
+      existing.revenueCents += r.cents.sale;
+      existing.costCents += r.cents.totalCost;
+      existing.profitCents += r.cents.profit;
+      dateGroups.set(bucketKey, existing);
+    }
+
+    const dateChartData = Array.from(dateGroups.values())
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .map((g) => ({
+        name: g.name,
+        fullName: g.fullName,
+        count: g.count,
+        Faturamento: g.revenueCents / 100,
+        Custo: g.costCents / 100,
+        Lucro: g.profitCents / 100
+      }));
+
+    // Chart data grouped by product name
+    const productGroups = new Map();
+    for (const r of selectedRows) {
+      const displayName = (r.title || 'Sem nome').trim();
+      const groupKey = displayName.toLowerCase();
+      const existing = productGroups.get(groupKey) || {
+        fullName: displayName,
+        name: displayName.length > 22 ? `${displayName.slice(0, 22)}…` : displayName,
+        count: 0,
+        revenueCents: 0,
+        costCents: 0,
+        profitCents: 0
+      };
+      existing.count += 1;
+      existing.revenueCents += r.cents.sale;
+      existing.costCents += r.cents.totalCost;
+      existing.profitCents += r.cents.profit;
+      productGroups.set(groupKey, existing);
+    }
+
+    const productChartData = Array.from(productGroups.values())
+      .sort((a, b) => b.revenueCents - a.revenueCents)
+      .map((g) => ({
+        name: g.count > 1 ? `${g.name} (${g.count})` : g.name,
+        fullName: g.fullName,
+        count: g.count,
+        Faturamento: g.revenueCents / 100,
+        Custo: g.costCents / 100,
+        Lucro: g.profitCents / 100
       }));
 
     return {
-      revenue,
-      totalCost,
-      profit,
-      totalGrams,
+      revenue: revenueCents / 100,
+      totalCost: totalCostCents / 100,
+      profit: profitCents / 100,
+      totalGrams: truncateDecimals(totalGrams, 2),
+      totalKgFormatted: totalKgTruncated.toLocaleString('pt-BR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }),
       totalHours,
       count: selectedRows.length,
       filteredCount: filteredRows.length,
-      chartData
+      dateChartData,
+      productChartData,
+      useMonthly
     };
   }, [selectedRows, filteredRows.length]);
 
@@ -193,7 +328,7 @@ export default function ReportsView({
       r.calc.energyCost.toFixed(2),
       r.calc.extraCost.toFixed(2),
       r.calc.totalCost.toFixed(2),
-      (Number(r.salePrice) || 0).toFixed(2),
+      r.calc.salePrice.toFixed(2),
       r.calc.profit.toFixed(2)
     ]);
 
@@ -207,6 +342,8 @@ export default function ReportsView({
     URL.revokeObjectURL(url);
     onNotify?.('Relatório CSV exportado.');
   };
+
+  const productChartHeight = Math.max(240, summary.productChartData.length * 58);
 
   return (
     <div className="space-y-6">
@@ -315,7 +452,7 @@ export default function ReportsView({
             Filamento Gasto
           </span>
           <p className="text-[22px] font-semibold mt-1 tracking-tight">
-            {(summary.totalGrams / 1000).toFixed(2)} kg
+            {summary.totalKgFormatted} kg
           </p>
         </div>
         <div className="bg-white dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] rounded-xl p-4">
@@ -357,47 +494,157 @@ export default function ReportsView({
       </div>
 
       {/* Gráfico */}
-      {summary.chartData.length > 0 && (
+      {selectedRows.length > 0 && (
         <div className="bg-white dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] rounded-xl p-5">
-          <h3 className="text-[13px] font-semibold mb-4">Faturamento vs Custo vs Lucro</h3>
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={summary.chartData} margin={{ top: 5, right: 10, left: -15, bottom: 5 }}>
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke={isDark ? '#27272A' : '#E4E4E7'}
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="name"
-                  tick={{ fontSize: 11, fill: isDark ? '#A1A1AA' : '#71717A' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fontSize: 11, fill: isDark ? '#A1A1AA' : '#71717A' }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  formatter={(v) => formatBRL(v)}
-                  contentStyle={{
-                    backgroundColor: isDark ? '#18181B' : '#FFFFFF',
-                    borderColor: isDark ? '#27272A' : '#E4E4E7',
-                    borderRadius: '8px',
-                    fontSize: '12px'
-                  }}
-                />
-                <Bar
-                  dataKey="Faturamento"
-                  fill={isDark ? '#E4E4E7' : '#18181B'}
-                  radius={[4, 4, 0, 0]}
-                />
-                <Bar dataKey="Custo" fill={isDark ? '#52525B' : '#A1A1AA'} radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Lucro" fill="#10B981" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 className="text-[13px] font-semibold">
+                {chartMode === 'date'
+                  ? 'Evolução por Data (Faturamento vs Custo vs Lucro)'
+                  : 'Desempenho por Produto (Faturamento vs Custo vs Lucro)'}
+              </h3>
+              <p className="text-[11px] text-zinc-400 mt-0.5">
+                {chartMode === 'date'
+                  ? summary.useMonthly
+                    ? 'Agrupado por mês'
+                    : 'Agrupado por dia'
+                  : `${summary.productChartData.length} produto(s) distinto(s), ordenado por faturamento`}
+              </p>
+            </div>
+
+            <div className="no-print inline-flex p-1 bg-[#F4F4F5] dark:bg-[#1C1C1F] rounded-lg border border-[#E4E4E7] dark:border-[#27272A]">
+              <button
+                type="button"
+                onClick={() => setChartMode('date')}
+                className={`px-3 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer ${
+                  chartMode === 'date'
+                    ? 'bg-white dark:bg-[#09090B] text-[#18181B] dark:text-zinc-100 shadow-xs'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-[#18181B] dark:hover:text-zinc-100'
+                }`}
+              >
+                Por Data
+              </button>
+              <button
+                type="button"
+                onClick={() => setChartMode('product')}
+                className={`px-3 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer ${
+                  chartMode === 'product'
+                    ? 'bg-white dark:bg-[#09090B] text-[#18181B] dark:text-zinc-100 shadow-xs'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-[#18181B] dark:hover:text-zinc-100'
+                }`}
+              >
+                Por Produto
+              </button>
+            </div>
           </div>
+
+          {chartMode === 'date' ? (
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={summary.dateChartData}
+                  margin={{ top: 5, right: 10, left: -10, bottom: 5 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke={isDark ? '#27272A' : '#E4E4E7'}
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="name"
+                    tick={{ fontSize: 11, fill: isDark ? '#A1A1AA' : '#71717A' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11, fill: isDark ? '#A1A1AA' : '#71717A' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip content={<ChartTooltip isDark={isDark} />} />
+                  <Legend
+                    iconType="circle"
+                    iconSize={8}
+                    wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }}
+                  />
+                  <Bar
+                    dataKey="Faturamento"
+                    fill={isDark ? '#E4E4E7' : '#18181B'}
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={42}
+                  />
+                  <Bar
+                    dataKey="Custo"
+                    fill={isDark ? '#52525B' : '#A1A1AA'}
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={42}
+                  />
+                  <Bar
+                    dataKey="Lucro"
+                    fill="#10B981"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={42}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="max-h-96 overflow-y-auto thin-scroll pr-1">
+              <div style={{ height: `${productChartHeight}px`, width: '100%' }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    layout="vertical"
+                    data={summary.productChartData}
+                    margin={{ top: 5, right: 16, left: 8, bottom: 5 }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      stroke={isDark ? '#27272A' : '#E4E4E7'}
+                      horizontal={false}
+                    />
+                    <XAxis
+                      type="number"
+                      tick={{ fontSize: 11, fill: isDark ? '#A1A1AA' : '#71717A' }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      type="category"
+                      dataKey="name"
+                      width={140}
+                      tick={{ fontSize: 11, fill: isDark ? '#E4E4E7' : '#18181B' }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip content={<ChartTooltip isDark={isDark} />} />
+                    <Legend
+                      iconType="circle"
+                      iconSize={8}
+                      wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }}
+                    />
+                    <Bar
+                      dataKey="Faturamento"
+                      fill={isDark ? '#E4E4E7' : '#18181B'}
+                      radius={[0, 4, 4, 0]}
+                      barSize={12}
+                    />
+                    <Bar
+                      dataKey="Custo"
+                      fill={isDark ? '#52525B' : '#A1A1AA'}
+                      radius={[0, 4, 4, 0]}
+                      barSize={12}
+                    />
+                    <Bar
+                      dataKey="Lucro"
+                      fill="#10B981"
+                      radius={[0, 4, 4, 0]}
+                      barSize={12}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -496,7 +743,7 @@ export default function ReportsView({
                         {formatBRL(r.calc.totalCost)}
                       </td>
                       <td className="px-4 py-3 text-right font-medium">
-                        {formatBRL(r.salePrice)}
+                        {formatBRL(r.calc.salePrice)}
                       </td>
                       <td
                         className={`px-4 py-3 text-right font-semibold ${

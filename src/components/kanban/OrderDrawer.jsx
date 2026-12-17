@@ -2,6 +2,7 @@ import React from 'react';
 import { X, Eye, ArrowUpRight, Edit3, Trash2, Printer, Calendar } from 'lucide-react';
 import { calculateCosts } from '../../utils/calculations';
 import {
+  buildOrderPreviewModel,
   formatBRL,
   formatDateTime,
   formatDuration,
@@ -201,23 +202,7 @@ export default function OrderDrawer({
               <button
                 onClick={() =>
                   onPreviewModel(
-                    model
-                      ? {
-                          ...model,
-                          defaultFilaments: orderItems,
-                          defaultFilamentId: orderItems[0]?.filamentId,
-                          defaultGrams: totalGrams
-                        }
-                      : {
-                          name: order.title,
-                          externalUrl: order.modelUrl,
-                          defaultGrams: totalGrams,
-                          defaultPrintHours: order.printHours,
-                          defaultFilamentId: orderItems[0]?.filamentId,
-                          defaultFilaments: orderItems,
-                          notes: order.notes,
-                          iconType: 'box'
-                        }
+                    buildOrderPreviewModel(order, model, orderItems, totalGrams)
                   )
                 }
                 className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors text-[12px] font-medium cursor-pointer"

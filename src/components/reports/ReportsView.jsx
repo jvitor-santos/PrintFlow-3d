@@ -309,13 +309,21 @@ export default function ReportsView({
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         <div className="bg-white dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] rounded-xl p-4">
           <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wide">
             Filamento Gasto
           </span>
           <p className="text-[22px] font-semibold mt-1 tracking-tight">
             {(summary.totalGrams / 1000).toFixed(2)} kg
+          </p>
+        </div>
+        <div className="bg-white dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] rounded-xl p-4">
+          <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wide">
+            Tempo Imprimindo
+          </span>
+          <p className="text-[22px] font-semibold mt-1 tracking-tight">
+            {formatDuration(summary.totalHours)}
           </p>
         </div>
         <div className="bg-white dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] rounded-xl p-4">
@@ -334,7 +342,7 @@ export default function ReportsView({
             {formatBRL(summary.revenue)}
           </p>
         </div>
-        <div className="bg-white dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] rounded-xl p-4">
+        <div className="col-span-2 md:col-span-1 bg-white dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] rounded-xl p-4">
           <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 uppercase tracking-wide">
             Lucro Líquido
           </span>

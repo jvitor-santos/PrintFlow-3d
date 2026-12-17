@@ -2,6 +2,7 @@ import React from 'react';
 import { Eye, Scale, Clock, ChevronLeft, ChevronRight, Printer } from 'lucide-react';
 import { calculateCosts } from '../../utils/calculations';
 import {
+  buildOrderPreviewModel,
   formatBRL,
   formatDateShort,
   formatDuration,
@@ -174,23 +175,7 @@ export default function KanbanView({
                               onClick={(e) => {
                                 e.stopPropagation();
                                 onPreviewModel(
-                                  model
-                                    ? {
-                                        ...model,
-                                        defaultFilaments: orderItems,
-                                        defaultFilamentId: orderItems[0]?.filamentId,
-                                        defaultGrams: totalGrams
-                                      }
-                                    : {
-                                        name: order.title,
-                                        externalUrl: order.modelUrl,
-                                        defaultGrams: totalGrams,
-                                        defaultPrintHours: order.printHours,
-                                        defaultFilamentId: orderItems[0]?.filamentId,
-                                        defaultFilaments: orderItems,
-                                        notes: order.notes,
-                                        iconType: 'box'
-                                      }
+                                  buildOrderPreviewModel(order, model, orderItems, totalGrams)
                                 );
                               }}
                               className="p-1 rounded-md text-zinc-400 hover:text-[#18181B] dark:hover:text-zinc-100 hover:bg-[#F4F4F5] dark:hover:bg-[#1C1C1F] transition-colors shrink-0 cursor-pointer"

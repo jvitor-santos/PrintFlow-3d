@@ -126,3 +126,29 @@ export function resolveFilamentsSummary(items = [], allFilaments = []) {
       allFilaments.find((f) => f.id === item.filamentId) || allFilaments[0] || null
   }));
 }
+
+export function buildOrderPreviewModel(order, model, orderItems, totalGrams) {
+  if (model) {
+    return {
+      ...model,
+      name: order.title || model.name,
+      externalUrl: order.modelUrl || model.externalUrl,
+      printerId: order.printerId || '',
+      defaultPrintHours: order.printHours,
+      defaultFilaments: orderItems,
+      defaultFilamentId: orderItems[0]?.filamentId,
+      defaultGrams: totalGrams
+    };
+  }
+  return {
+    name: order.title,
+    externalUrl: order.modelUrl,
+    printerId: order.printerId || '',
+    defaultGrams: totalGrams,
+    defaultPrintHours: order.printHours,
+    defaultFilamentId: orderItems[0]?.filamentId,
+    defaultFilaments: orderItems,
+    notes: order.notes,
+    iconType: 'box'
+  };
+}

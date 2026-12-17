@@ -772,7 +772,7 @@ export default function App() {
             model={previewModel}
             filament={getFilament(previewModel.defaultFilamentId)}
             filaments={data.filaments}
-            printer={getPrinter()}
+            printer={getPrinter(previewModel.printerId)}
             settings={data.settings}
             onClose={() => setPreviewModel(null)}
           />

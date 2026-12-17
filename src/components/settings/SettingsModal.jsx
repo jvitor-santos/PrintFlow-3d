@@ -90,7 +90,7 @@ export default function SettingsModal({ settings, onClose, onSave }) {
         </div>
 
         <p className="text-[11px] text-zinc-500 dark:text-zinc-400 bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md p-3">
-          A potência (W) de cada impressora é configurada em <strong>Biblioteca → Impressoras</strong>.
+          A potência (W) de cada impressora é configurada na aba <strong>Impressoras</strong>.
         </p>
 
         <div className="flex justify-end gap-2 pt-1">

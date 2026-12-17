@@ -12,7 +12,8 @@ import {
   Zap,
   Sun,
   Moon,
-  LogOut
+  LogOut,
+  Printer
 } from 'lucide-react';
 import {
   SESSION_KEY,
@@ -43,6 +44,7 @@ import KanbanView from './components/kanban/KanbanView';
 import OrderDrawer from './components/kanban/OrderDrawer';
 import OrderCalculatorForm from './components/calculator/OrderCalculatorForm';
 import LibraryView from './components/library/LibraryView';
+import PrintersView from './components/printers/PrintersView';
 import ModelPreviewModal from './components/library/ModelPreviewModal';
 import ReportsView from './components/reports/ReportsView';
 import SettingsModal from './components/settings/SettingsModal';
@@ -521,6 +523,7 @@ export default function App() {
     { id: 'kanban', label: 'Produção', icon: LayoutGrid },
     { id: 'calculator', label: 'Calculadora', icon: Calculator },
     { id: 'library', label: 'Biblioteca', icon: Layers },
+    { id: 'printers', label: 'Impressoras', icon: Printer },
     { id: 'reports', label: 'Relatórios', icon: BarChart3 }
   ];
 
@@ -639,7 +642,8 @@ export default function App() {
               <h1 className="text-[15px] font-semibold tracking-tight text-[#18181B] dark:text-zinc-100 truncate">
                 {activeTab === 'kanban' && 'Produção'}
                 {activeTab === 'calculator' && 'Nova Venda & Calculadora'}
-                {activeTab === 'library' && 'Modelos, Filamentos & Impressoras'}
+                {activeTab === 'library' && 'Modelos & Filamentos'}
+                {activeTab === 'printers' && 'Impressoras'}
                 {activeTab === 'reports' && 'Relatórios Financeiros'}
               </h1>
             </div>
@@ -749,15 +753,25 @@ export default function App() {
                     setLibraryTab={setLibraryTab}
                     models={data.models}
                     filaments={data.filaments}
-                    printers={data.printers}
-                    settings={data.settings}
                     onSaveModel={handleSaveModel}
                     onDeleteModel={handleDeleteModel}
                     onSaveFilament={handleSaveFilament}
                     onDeleteFilament={handleDeleteFilament}
+                    onPreviewModel={setPreviewModel}
+                  />
+                )}
+
+                {activeTab === 'printers' && (
+                  <PrintersView
+                    printers={data.printers}
+                    orders={data.orders}
+                    settings={data.settings}
                     onSavePrinter={handleSavePrinter}
                     onDeletePrinter={handleDeletePrinter}
-                    onPreviewModel={setPreviewModel}
+                    onOpenKanban={(printerId) => {
+                      setSelectedPrinterId(printerId);
+                      setActiveTab('kanban');
+                    }}
                   />
                 )}
 
@@ -776,7 +790,7 @@ export default function App() {
         </div>
 
         {/* BARRA INFERIOR MOBILE */}
-        <nav className="no-print md:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-[#111113]/95 backdrop-blur-md border-t border-[#E4E4E7] dark:border-[#27272A] flex items-center justify-around px-2 py-2 z-30">
+        <nav className="no-print md:hidden fixed bottom-0 left-0 right-0 bg-white/95 dark:bg-[#111113]/95 backdrop-blur-md border-t border-[#E4E4E7] dark:border-[#27272A] flex items-center justify-around px-1 py-2 z-30">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -784,7 +798,7 @@ export default function App() {
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-md text-[10px] font-medium transition-colors ${
+                className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-md text-[10px] font-medium transition-colors ${
                   isActive ? 'text-[#18181B] dark:text-zinc-100' : 'text-zinc-400'
                 }`}
               >

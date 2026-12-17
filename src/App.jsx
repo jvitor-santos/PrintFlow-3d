@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   LayoutGrid,
   Calculator,
@@ -22,8 +22,6 @@ import {
   DEFAULT_FILAMENTS,
   DEFAULT_PRINTERS
 } from './constants/defaults';
-import { calculateCosts } from './utils/calculations';
-import { getOrderFilamentItems, sumFilamentGrams } from './utils/helpers';
 import {
   registerCompany,
   loginCompany,
@@ -212,7 +210,11 @@ export default function App() {
     const updatedOrder = {
       ...existing,
       status: newStatus,
-      completedAt: newStatus === 'done' ? new Date().toISOString() : existing.completedAt || null
+      createdAt: existing.createdAt || new Date().toISOString(),
+      completedAt:
+        newStatus === 'done'
+          ? existing.completedAt || new Date().toISOString()
+          : null
     };
 
     setData((prev) => ({
@@ -241,7 +243,15 @@ export default function App() {
     try {
       if (payload.id) {
         const existing = data.orders.find((o) => o.id === payload.id) || {};
-        const merged = { ...existing, ...payload };
+        const now = new Date().toISOString();
+        const completedAt =
+          payload.status === 'done' ? existing.completedAt || now : null;
+        const merged = {
+          ...existing,
+          ...payload,
+          createdAt: existing.createdAt || now,
+          completedAt
+        };
         const saved = await saveOrder(currentUser.id, merged);
         setData((prev) => ({
           ...prev,
@@ -252,9 +262,11 @@ export default function App() {
         );
         showToast('Pedido atualizado.');
       } else {
+        const now = new Date().toISOString();
         const saved = await saveOrder(currentUser.id, {
           ...payload,
-          createdAt: new Date().toISOString()
+          createdAt: now,
+          completedAt: payload.status === 'done' ? now : null
         });
         setData((prev) => ({
           ...prev,
@@ -419,103 +431,6 @@ export default function App() {
       console.error('Erro ao remover impressora:', err);
       showToast(err?.message || 'Erro ao remover impressora.');
     }
-  };
-
-  // Relatórios Financeiros
-  const reportSummary = useMemo(() => {
-    let revenue = 0;
-    let totalCost = 0;
-    let profit = 0;
-    let totalGrams = 0;
-    let totalHours = 0;
-
-    const rows = data.orders.map((order) => {
-      const orderItems = getOrderFilamentItems(order, data.filaments);
-      const orderGrams = sumFilamentGrams(orderItems);
-      const prt = data.printers.find((p) => p.id === order.printerId) || data.printers[0];
-
-      const calc = calculateCosts({
-        filamentItems: orderItems,
-        filaments: data.filaments,
-        printer: prt,
-        printHours: order.printHours,
-        extraCost: order.extraCost,
-        salePrice: order.salePrice,
-        settings: data.settings
-      });
-
-      revenue += Number(order.salePrice) || 0;
-      totalCost += calc.totalCost;
-      profit += calc.profit;
-      totalGrams += orderGrams;
-      totalHours += Number(order.printHours) || 0;
-
-      return {
-        ...order,
-        totalGrams: orderGrams,
-        calc
-      };
-    });
-
-    const chartData = rows
-      .slice(0, 8)
-      .reverse()
-      .map((r) => ({
-        name: r.title.length > 14 ? r.title.slice(0, 14) + '…' : r.title,
-        Faturamento: Number((Number(r.salePrice) || 0).toFixed(2)),
-        Custo: Number(r.calc.totalCost.toFixed(2)),
-        Lucro: Number(r.calc.profit.toFixed(2))
-      }));
-
-    return {
-      revenue,
-      totalCost,
-      profit,
-      totalGrams,
-      totalHours,
-      count: rows.length,
-      rows,
-      chartData
-    };
-  }, [data.orders, data.filaments, data.printers, data.settings]);
-
-  const handleExportCSV = () => {
-    const header = [
-      'Pedido',
-      'Cliente',
-      'Status',
-      'Gramas',
-      'Horas',
-      'Custo Filamento',
-      'Custo Energia',
-      'Mão de obra',
-      'Custo Total',
-      'Venda',
-      'Lucro'
-    ];
-    const lines = reportSummary.rows.map((r) => [
-      `"${(r.title || '').replace(/"/g, '""')}"`,
-      `"${(r.customerName || '').replace(/"/g, '""')}"`,
-      r.status === 'done' ? 'Feito' : r.status === 'doing' ? 'Fazendo' : 'A Fazer',
-      r.totalGrams ?? r.filamentGrams,
-      r.printHours,
-      r.calc.filamentCost.toFixed(2),
-      r.calc.energyCost.toFixed(2),
-      r.calc.extraCost.toFixed(2),
-      r.calc.totalCost.toFixed(2),
-      (Number(r.salePrice) || 0).toFixed(2),
-      r.calc.profit.toFixed(2)
-    ]);
-
-    const csv = [header.join(';'), ...lines.map((l) => l.join(';'))].join('\n');
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `relatorio-${(data.settings.studioName || 'printflow').toLowerCase().replace(/\s+/g, '-')}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Relatório CSV exportado.');
   };
 
   // Navegação
@@ -777,11 +692,12 @@ export default function App() {
 
                 {activeTab === 'reports' && (
                   <ReportsView
-                    summary={reportSummary}
-                    getFilament={getFilament}
+                    orders={data.orders}
+                    filaments={data.filaments}
+                    printers={data.printers}
                     settings={data.settings}
                     theme={theme}
-                    onExportCSV={handleExportCSV}
+                    onNotify={showToast}
                   />
                 )}
               </>
@@ -856,7 +772,7 @@ export default function App() {
             model={previewModel}
             filament={getFilament(previewModel.defaultFilamentId)}
             filaments={data.filaments}
-            printer={getPrinter()}
+            printer={getPrinter(previewModel.printerId)}
             settings={data.settings}
             onClose={() => setPreviewModel(null)}
           />

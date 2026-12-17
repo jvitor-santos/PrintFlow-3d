@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { calculateCosts } from '../../utils/calculations';
 import {
   formatBRL,
+  formatDuration,
   getModelFilamentItems,
   getOrderFilamentItems,
   sumFilamentGrams
 } from '../../utils/helpers';
 import { getModelUrlHint } from '../../utils/model3d';
 import FilamentListEditor from '../ui/FilamentListEditor';
+import DurationInput from '../ui/DurationInput';
 
 export default function OrderCalculatorForm({
   initialOrder,
@@ -107,7 +109,7 @@ export default function OrderCalculatorForm({
               const modelGrams = sumFilamentGrams(items);
               return (
                 <option key={m.id} value={m.id}>
-                  {m.name} ({Number(modelGrams.toFixed(2))}g · {m.defaultPrintHours}h)
+                  {m.name} ({Number(modelGrams.toFixed(2))}g · {formatDuration(m.defaultPrintHours)})
                 </option>
               );
             })}
@@ -175,18 +177,13 @@ export default function OrderCalculatorForm({
           showPrices
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label className="block text-[12px] font-medium mb-1">Tempo (h)</label>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              value={printHours}
-              onChange={(e) => setPrintHours(e.target.value)}
-              className="w-full px-3 py-2 text-[13px] bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600"
-            />
-          </div>
+        <DurationInput
+          valueHours={printHours}
+          onChangeHours={setPrintHours}
+          label="Tempo de impressão (dias, horas e minutos)"
+        />
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-[12px] font-medium mb-1">Mão de obra (R$)</label>
             <input
@@ -262,7 +259,8 @@ export default function OrderCalculatorForm({
             </div>
             <div className="flex justify-between">
               <span className="text-zinc-500 dark:text-zinc-400">
-                Custo de energia ({printHours}h{selectedPrinter ? ` · ${selectedPrinter.watts}W` : ''})
+                Custo de energia ({formatDuration(printHours)}
+                {selectedPrinter ? ` · ${selectedPrinter.watts}W` : ''})
               </span>
               <span className="font-medium">{formatBRL(calc.energyCost)}</span>
             </div>

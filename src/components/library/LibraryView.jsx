@@ -6,6 +6,7 @@ import FilamentFormModal from './FilamentFormModal';
 import {
   getDomainFromUrl,
   formatBRL,
+  formatDuration,
   getModelFilamentItems,
   resolveFilamentsSummary,
   sumFilamentGrams
@@ -97,7 +98,7 @@ export default function LibraryView({
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
                         <span>{Number(totalGrams.toFixed(2))}g</span>
                         <span>·</span>
-                        <span>{mod.defaultPrintHours}h</span>
+                        <span>{formatDuration(mod.defaultPrintHours)}</span>
                         <span>·</span>
                         <span className="inline-flex items-center gap-1.5 flex-wrap">
                           {resolvedItems.map(

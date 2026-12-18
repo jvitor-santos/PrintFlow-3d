@@ -8,8 +8,10 @@ import {
   sumFilamentGrams
 } from '../../utils/helpers';
 import { getModelUrlHint } from '../../utils/model3d';
+import { normalizeImageUrl } from '../../utils/image';
 import FilamentListEditor from '../ui/FilamentListEditor';
 import DurationInput from '../ui/DurationInput';
+import ImageUploadField from '../ui/ImageUploadField';
 
 export default function OrderCalculatorForm({
   initialOrder,
@@ -36,6 +38,9 @@ export default function OrderCalculatorForm({
   const [extraCost, setExtraCost] = useState(initialOrder?.extraCost ?? 0);
   const [salePrice, setSalePrice] = useState(initialOrder?.salePrice ?? 65);
   const [modelUrl, setModelUrl] = useState(initialOrder?.modelUrl || '');
+  const [previewImageUrl, setPreviewImageUrl] = useState(
+    initialOrder?.previewImageUrl || ''
+  );
   const [notes, setNotes] = useState(initialOrder?.notes || '');
   const urlHint = getModelUrlHint(modelUrl);
 
@@ -61,6 +66,7 @@ export default function OrderCalculatorForm({
       setOrderFilaments(getModelFilamentItems(found, filaments));
       setPrintHours(found.defaultPrintHours);
       if (found.externalUrl) setModelUrl(found.externalUrl);
+      if (found.previewImageUrl) setPreviewImageUrl(found.previewImageUrl);
       if (found.notes && !notes) setNotes(found.notes);
     }
   };
@@ -87,6 +93,7 @@ export default function OrderCalculatorForm({
       extraCost: Math.max(0, Number(extraCost) || 0),
       salePrice: Math.max(0, Number(salePrice) || 0),
       modelUrl: modelUrl.trim(),
+      previewImageUrl: normalizeImageUrl(previewImageUrl),
       notes: notes.trim()
     });
   };
@@ -231,6 +238,12 @@ export default function OrderCalculatorForm({
             </p>
           )}
         </div>
+
+        <ImageUploadField
+          value={previewImageUrl}
+          onChange={setPreviewImageUrl}
+          label="Foto do produto final (exibida no Kanban e no Preview)"
+        />
 
         <div>
           <label className="block text-[12px] font-medium mb-1">Observações</label>

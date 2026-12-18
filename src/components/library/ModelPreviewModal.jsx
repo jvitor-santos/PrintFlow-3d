@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Link2, ExternalLink } from 'lucide-react';
+import { X, Link2, ExternalLink, Image as ImageIcon, Box } from 'lucide-react';
 import ModelThumb from '../ui/ModelThumb';
 import Model3DViewer from './Model3DViewer';
 import { calculateCosts } from '../../utils/calculations';
@@ -24,6 +24,13 @@ export default function ModelPreviewModal({
   const domain = getDomainFromUrl(model.externalUrl);
   const source = resolveModel3DSource(model.externalUrl);
   const canRender3D = source.kind === 'drive-file' || source.kind === 'direct-3d';
+  const [photoError, setPhotoError] = useState(false);
+  const hasPhoto = Boolean(model.previewImageUrl && !photoError);
+  const hasLargeMedia = hasPhoto || canRender3D;
+
+  const [viewMode, setViewMode] = useState(() =>
+    model.previewImageUrl ? 'photo' : '3d'
+  );
 
   const allFilaments = filaments.length > 0 ? filaments : filament ? [filament] : [];
   const filamentItems = getModelFilamentItems(model, allFilaments);
@@ -35,6 +42,8 @@ export default function ModelPreviewModal({
   );
 
   useEffect(() => {
+    setPhotoError(false);
+    setViewMode(model.previewImageUrl ? 'photo' : '3d');
     setActiveFilamentId(resolvedItems[0]?.filament?.id || filament?.id || '');
   }, [model]);
 
@@ -55,6 +64,8 @@ export default function ModelPreviewModal({
     settings
   });
 
+  const showing3D = canRender3D && (viewMode === '3d' || !hasPhoto);
+
   return (
     <div
       className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4"
@@ -63,12 +74,12 @@ export default function ModelPreviewModal({
       <div
         onClick={(e) => e.stopPropagation()}
         className={`bg-white dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] rounded-xl w-full ${
-          canRender3D ? 'max-w-lg' : 'max-w-md'
+          hasLargeMedia ? 'max-w-lg' : 'max-w-md'
         } shadow-xl p-6 space-y-5 max-h-[92vh] overflow-y-auto thin-scroll`}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3.5 min-w-0">
-            {!canRender3D && <ModelThumb model={model} size="lg" />}
+            {!hasLargeMedia && <ModelThumb model={model} size="lg" />}
             <div className="min-w-0">
               <h3 className="text-[16px] font-semibold leading-snug">{model.name}</h3>
               <div className="flex flex-wrap items-center gap-2 mt-1">
@@ -86,12 +97,12 @@ export default function ModelPreviewModal({
                         type="button"
                         onClick={() => setActiveFilamentId(entry.filament.id)}
                         title={
-                          canRender3D
+                          showing3D
                             ? `Visualizar na cor ${entry.filament.name}`
                             : entry.filament.name
                         }
                         className={`inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded transition-colors ${
-                          canRender3D ? 'cursor-pointer' : ''
+                          showing3D ? 'cursor-pointer' : ''
                         } ${
                           activeFilament?.id === entry.filament.id && resolvedItems.length > 1
                             ? 'bg-[#F4F4F5] dark:bg-[#1C1C1F] text-[#18181B] dark:text-zinc-100 font-medium'
@@ -118,7 +129,45 @@ export default function ModelPreviewModal({
           </button>
         </div>
 
-        {canRender3D ? (
+        {hasPhoto && canRender3D && (
+          <div className="inline-flex p-1 bg-[#F4F4F5] dark:bg-[#1C1C1F] rounded-lg border border-[#E4E4E7] dark:border-[#27272A]">
+            <button
+              type="button"
+              onClick={() => setViewMode('photo')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer ${
+                viewMode === 'photo'
+                  ? 'bg-white dark:bg-[#09090B] text-[#18181B] dark:text-zinc-100 shadow-xs'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-[#18181B] dark:hover:text-zinc-100'
+              }`}
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+              Foto do Projeto
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('3d')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-medium rounded-md transition-all cursor-pointer ${
+                viewMode === '3d'
+                  ? 'bg-white dark:bg-[#09090B] text-[#18181B] dark:text-zinc-100 shadow-xs'
+                  : 'text-zinc-500 dark:text-zinc-400 hover:text-[#18181B] dark:hover:text-zinc-100'
+              }`}
+            >
+              <Box className="w-3.5 h-3.5" />
+              Modelo 3D
+            </button>
+          </div>
+        )}
+
+        {hasPhoto && !showing3D ? (
+          <div className="w-full rounded-xl bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] overflow-hidden flex items-center justify-center">
+            <img
+              src={model.previewImageUrl}
+              alt={model.name}
+              onError={() => setPhotoError(true)}
+              className="w-full max-h-80 object-contain"
+            />
+          </div>
+        ) : showing3D ? (
           <Model3DViewer
             sourceUrl={source.fetchUrl}
             initialExtension={source.extension}

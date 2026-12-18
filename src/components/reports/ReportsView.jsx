@@ -96,6 +96,7 @@ export default function ReportsView({
         printer: prt,
         printHours: order.printHours,
         extraCost: order.extraCost,
+        packagingCost: order.packagingCost,
         salePrice: order.salePrice,
         settings
       });
@@ -103,8 +104,9 @@ export default function ReportsView({
       const filamentCents = toTruncatedCents(rawCalc.filamentCost);
       const energyCents = toTruncatedCents(rawCalc.energyCost);
       const extraCents = toTruncatedCents(rawCalc.extraCost);
+      const packagingCents = toTruncatedCents(rawCalc.packagingCost);
       const saleCents = toTruncatedCents(order.salePrice);
-      const totalCostCents = filamentCents + energyCents + extraCents;
+      const totalCostCents = filamentCents + energyCents + extraCents + packagingCents;
       const profitCents = saleCents - totalCostCents;
 
       return {
@@ -116,6 +118,7 @@ export default function ReportsView({
           filament: filamentCents,
           energy: energyCents,
           extra: extraCents,
+          packaging: packagingCents,
           totalCost: totalCostCents,
           sale: saleCents,
           profit: profitCents
@@ -124,6 +127,7 @@ export default function ReportsView({
           filamentCost: filamentCents / 100,
           energyCost: energyCents / 100,
           extraCost: extraCents / 100,
+          packagingCost: packagingCents / 100,
           totalCost: totalCostCents / 100,
           salePrice: saleCents / 100,
           profit: profitCents / 100
@@ -312,6 +316,7 @@ export default function ReportsView({
       'Custo Filamento',
       'Custo Energia',
       'Mão de obra',
+      'Pacote de Envio',
       'Custo Total',
       'Venda',
       'Lucro'
@@ -327,6 +332,7 @@ export default function ReportsView({
       r.calc.filamentCost.toFixed(2),
       r.calc.energyCost.toFixed(2),
       r.calc.extraCost.toFixed(2),
+      r.calc.packagingCost.toFixed(2),
       r.calc.totalCost.toFixed(2),
       r.calc.salePrice.toFixed(2),
       r.calc.profit.toFixed(2)
@@ -684,6 +690,8 @@ export default function ReportsView({
                 <th className="px-4 py-3 font-medium">Cliente</th>
                 <th className="px-4 py-3 font-medium text-right">Filamento</th>
                 <th className="px-4 py-3 font-medium text-right">Energia</th>
+                <th className="px-4 py-3 font-medium text-right">Mão de obra</th>
+                <th className="px-4 py-3 font-medium text-right">Pacote</th>
                 <th className="px-4 py-3 font-medium text-right">Horas Imp.</th>
                 <th className="px-4 py-3 font-medium text-right">Custo Total</th>
                 <th className="px-4 py-3 font-medium text-right">Venda</th>
@@ -693,7 +701,7 @@ export default function ReportsView({
             <tbody className="divide-y divide-[#F4F4F5] dark:divide-[#27272A]">
               {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-4 py-8 text-center text-zinc-400">
+                  <td colSpan={12} className="px-4 py-8 text-center text-zinc-400">
                     {orders.length === 0
                       ? 'Nenhuma venda registrada ainda.'
                       : 'Nenhum pedido encontrado para os filtros aplicados.'}
@@ -736,6 +744,8 @@ export default function ReportsView({
                       </td>
                       <td className="px-4 py-3 text-right">{formatBRL(r.calc.filamentCost)}</td>
                       <td className="px-4 py-3 text-right">{formatBRL(r.calc.energyCost)}</td>
+                      <td className="px-4 py-3 text-right">{formatBRL(r.calc.extraCost)}</td>
+                      <td className="px-4 py-3 text-right">{formatBRL(r.calc.packagingCost)}</td>
                       <td className="px-4 py-3 text-right text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
                         {formatDuration(r.printHours)}
                       </td>

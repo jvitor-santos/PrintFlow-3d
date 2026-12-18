@@ -1,5 +1,6 @@
 import React from 'react';
 import { X, Eye, ArrowUpRight, Edit3, Trash2, Printer, Calendar } from 'lucide-react';
+import ModelThumb from '../ui/ModelThumb';
 import { calculateCosts } from '../../utils/calculations';
 import {
   buildOrderPreviewModel,
@@ -33,6 +34,7 @@ export default function OrderDrawer({
     printer,
     printHours: order.printHours,
     extraCost: order.extraCost,
+    packagingCost: order.packagingCost,
     salePrice: order.salePrice,
     settings
   });
@@ -52,16 +54,26 @@ export default function OrderDrawer({
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md bg-white dark:bg-[#111113] border-l border-[#E4E4E7] dark:border-[#27272A] h-full shadow-2xl flex flex-col"
       >
-        <div className="px-6 py-4 border-b border-[#E4E4E7] dark:border-[#27272A] flex items-center justify-between">
-          <div className="min-w-0">
-            <h2 className="text-[15px] font-semibold truncate">{order.title}</h2>
-            <p className="text-[12px] text-zinc-500 dark:text-zinc-400 truncate">
-              {order.customerName || 'Cliente não informado'}
-            </p>
+        <div className="px-6 py-4 border-b border-[#E4E4E7] dark:border-[#27272A] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <ModelThumb
+              model={{
+                name: order.title,
+                iconType: model?.iconType || 'box',
+                previewImageUrl: order.previewImageUrl || model?.previewImageUrl || ''
+              }}
+              size="md"
+            />
+            <div className="min-w-0">
+              <h2 className="text-[15px] font-semibold truncate">{order.title}</h2>
+              <p className="text-[12px] text-zinc-500 dark:text-zinc-400 truncate">
+                {order.customerName || 'Cliente não informado'}
+              </p>
+            </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-md text-zinc-400 hover:text-[#18181B] dark:hover:text-zinc-100 hover:bg-[#F4F4F5] dark:hover:bg-[#1C1C1F] cursor-pointer"
+            className="p-1.5 rounded-md text-zinc-400 hover:text-[#18181B] dark:hover:text-zinc-100 hover:bg-[#F4F4F5] dark:hover:bg-[#1C1C1F] cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -174,6 +186,10 @@ export default function OrderDrawer({
               <span className="text-zinc-500 dark:text-zinc-400">Mão de obra</span>
               <span>{formatBRL(calc.extraCost)}</span>
             </div>
+            <div className="flex justify-between">
+              <span className="text-zinc-500 dark:text-zinc-400">Pacote de envio</span>
+              <span>{formatBRL(calc.packagingCost)}</span>
+            </div>
             <div className="pt-2 border-t border-[#E4E4E7] dark:border-[#27272A] flex justify-between font-medium">
               <span>Venda</span>
               <span>{formatBRL(order.salePrice)}</span>
@@ -196,8 +212,8 @@ export default function OrderDrawer({
             </div>
           )}
 
-          {/* Link do Modelo */}
-          {(order.modelUrl || model) && (
+          {/* Link do Modelo / Preview */}
+          {(order.modelUrl || model || order.previewImageUrl) && (
             <div className="flex items-center gap-2">
               <button
                 onClick={() =>

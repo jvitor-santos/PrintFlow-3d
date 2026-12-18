@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { MODEL_ICONS } from '../../constants/defaults';
 import { getModelUrlHint } from '../../utils/model3d';
+import { normalizeImageUrl } from '../../utils/image';
 import { getModelFilamentItems, sumFilamentGrams } from '../../utils/helpers';
 import FilamentListEditor from '../ui/FilamentListEditor';
 import DurationInput from '../ui/DurationInput';
+import ImageUploadField from '../ui/ImageUploadField';
 
 export default function ModelFormModal({ initialModel, filaments, onClose, onSave }) {
   const [name, setName] = useState(initialModel?.name || '');
@@ -37,7 +39,7 @@ export default function ModelFormModal({ initialModel, filaments, onClose, onSav
             ...(initialModel?.id ? { id: initialModel.id } : {}),
             name: name.trim(),
             externalUrl: externalUrl.trim(),
-            previewImageUrl: previewImageUrl.trim(),
+            previewImageUrl: normalizeImageUrl(previewImageUrl),
             iconType,
             defaultGrams: Number(totalGrams.toFixed(2)),
             defaultPrintHours: Math.max(0, Number(defaultPrintHours) || 0),
@@ -96,18 +98,11 @@ export default function ModelFormModal({ initialModel, filaments, onClose, onSav
           )}
         </div>
 
-        <div>
-          <label className="block text-[12px] font-medium mb-1">
-            URL da imagem de preview (opcional)
-          </label>
-          <input
-            type="url"
-            value={previewImageUrl}
-            onChange={(e) => setPreviewImageUrl(e.target.value)}
-            placeholder="https://.../foto.jpg"
-            className="w-full px-3 py-2 text-[13px] bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md"
-          />
-        </div>
+        <ImageUploadField
+          value={previewImageUrl}
+          onChange={setPreviewImageUrl}
+          label="Foto do projeto final (opcional)"
+        />
 
         <div>
           <label className="block text-[12px] font-medium mb-1.5">Ícone do modelo</label>

@@ -144,11 +144,13 @@ export function resolveFilamentsSummary(items = [], allFilaments = []) {
 }
 
 export function buildOrderPreviewModel(order, model, orderItems, totalGrams) {
+  const previewImageUrl = order.previewImageUrl || model?.previewImageUrl || '';
   if (model) {
     return {
       ...model,
       name: order.title || model.name,
       externalUrl: order.modelUrl || model.externalUrl,
+      previewImageUrl,
       printerId: order.printerId || '',
       defaultPrintHours: order.printHours,
       defaultFilaments: orderItems,
@@ -159,6 +161,7 @@ export function buildOrderPreviewModel(order, model, orderItems, totalGrams) {
   return {
     name: order.title,
     externalUrl: order.modelUrl,
+    previewImageUrl,
     printerId: order.printerId || '',
     defaultGrams: totalGrams,
     defaultPrintHours: order.printHours,

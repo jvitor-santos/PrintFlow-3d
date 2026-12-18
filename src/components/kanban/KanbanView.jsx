@@ -1,5 +1,6 @@
 import React from 'react';
 import { Eye, Scale, Clock, ChevronLeft, ChevronRight, Printer } from 'lucide-react';
+import ModelThumb from '../ui/ModelThumb';
 import { calculateCosts } from '../../utils/calculations';
 import {
   buildOrderPreviewModel,
@@ -142,10 +143,18 @@ export default function KanbanView({
                       printer,
                       printHours: order.printHours,
                       extraCost: order.extraCost,
+                      packagingCost: order.packagingCost,
                       salePrice: order.salePrice,
                       settings
                     });
                     const colIdx = colOrder.indexOf(col.id);
+                    const previewUrl = order.previewImageUrl || model?.previewImageUrl || '';
+                    const thumbModel = {
+                      name: order.title,
+                      iconType: model?.iconType || 'box',
+                      previewImageUrl: previewUrl
+                    };
+                    const canPreview = Boolean(model || order.modelUrl || previewUrl);
 
                     return (
                       <div
@@ -159,19 +168,35 @@ export default function KanbanView({
                         onClick={() => onSelectOrder(order)}
                         className="bg-white dark:bg-[#111113] border border-[#E4E4E7] dark:border-[#27272A] hover:border-zinc-300 dark:hover:border-zinc-600 rounded-lg p-3.5 cursor-pointer transition-all shadow-[0_1px_2px_rgba(0,0,0,0.03)] group"
                       >
-                        <div className="flex items-start justify-between gap-2 mb-2">
-                          <div className="min-w-0">
-                            <h3 className="text-[13px] font-medium text-[#18181B] dark:text-zinc-100 leading-snug truncate">
-                              {order.title}
-                            </h3>
-                            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
-                              {order.customerName || 'Cliente não informado'}
-                            </p>
-                          </div>
-                          {(model || order.modelUrl) && (
+                        <div className="flex items-start justify-between gap-2.5 mb-2.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
                             <button
                               type="button"
-                              title="Pré-visualizar modelo 3D"
+                              title={canPreview ? 'Pré-visualizar produto' : order.title}
+                              onClick={(e) => {
+                                if (!canPreview) return;
+                                e.stopPropagation();
+                                onPreviewModel(
+                                  buildOrderPreviewModel(order, model, orderItems, totalGrams)
+                                );
+                              }}
+                              className={`shrink-0 rounded-lg ${canPreview ? 'cursor-pointer' : 'cursor-default'}`}
+                            >
+                              <ModelThumb model={thumbModel} size="md" />
+                            </button>
+                            <div className="min-w-0">
+                              <h3 className="text-[13px] font-medium text-[#18181B] dark:text-zinc-100 leading-snug truncate">
+                                {order.title}
+                              </h3>
+                              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+                                {order.customerName || 'Cliente não informado'}
+                              </p>
+                            </div>
+                          </div>
+                          {canPreview && (
+                            <button
+                              type="button"
+                              title="Pré-visualizar produto"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 onPreviewModel(

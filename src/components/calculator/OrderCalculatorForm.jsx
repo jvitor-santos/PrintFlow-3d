@@ -8,8 +8,10 @@ import {
   sumFilamentGrams
 } from '../../utils/helpers';
 import { getModelUrlHint } from '../../utils/model3d';
+import { normalizeImageUrl } from '../../utils/image';
 import FilamentListEditor from '../ui/FilamentListEditor';
 import DurationInput from '../ui/DurationInput';
+import ImageUploadField from '../ui/ImageUploadField';
 
 export default function OrderCalculatorForm({
   initialOrder,
@@ -34,8 +36,12 @@ export default function OrderCalculatorForm({
   const [status, setStatus] = useState(initialOrder?.status || 'todo');
   const [printHours, setPrintHours] = useState(initialOrder?.printHours ?? 3.5);
   const [extraCost, setExtraCost] = useState(initialOrder?.extraCost ?? 0);
+  const [packagingCost, setPackagingCost] = useState(initialOrder?.packagingCost ?? 0);
   const [salePrice, setSalePrice] = useState(initialOrder?.salePrice ?? 65);
   const [modelUrl, setModelUrl] = useState(initialOrder?.modelUrl || '');
+  const [previewImageUrl, setPreviewImageUrl] = useState(
+    initialOrder?.previewImageUrl || ''
+  );
   const [notes, setNotes] = useState(initialOrder?.notes || '');
   const urlHint = getModelUrlHint(modelUrl);
 
@@ -49,6 +55,7 @@ export default function OrderCalculatorForm({
     printer: selectedPrinter,
     printHours,
     extraCost,
+    packagingCost,
     salePrice,
     settings
   });
@@ -61,6 +68,7 @@ export default function OrderCalculatorForm({
       setOrderFilaments(getModelFilamentItems(found, filaments));
       setPrintHours(found.defaultPrintHours);
       if (found.externalUrl) setModelUrl(found.externalUrl);
+      if (found.previewImageUrl) setPreviewImageUrl(found.previewImageUrl);
       if (found.notes && !notes) setNotes(found.notes);
     }
   };
@@ -85,8 +93,10 @@ export default function OrderCalculatorForm({
       status,
       printHours: Math.max(0, Number(printHours) || 0),
       extraCost: Math.max(0, Number(extraCost) || 0),
+      packagingCost: Math.max(0, Number(packagingCost) || 0),
       salePrice: Math.max(0, Number(salePrice) || 0),
       modelUrl: modelUrl.trim(),
+      previewImageUrl: normalizeImageUrl(previewImageUrl),
       notes: notes.trim()
     });
   };
@@ -183,7 +193,7 @@ export default function OrderCalculatorForm({
           label="Tempo de impressão (dias, horas e minutos)"
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className="block text-[12px] font-medium mb-1">Mão de obra (R$)</label>
             <input
@@ -192,6 +202,17 @@ export default function OrderCalculatorForm({
               step="0.01"
               value={extraCost}
               onChange={(e) => setExtraCost(e.target.value)}
+              className="w-full px-3 py-2 text-[13px] bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600"
+            />
+          </div>
+          <div>
+            <label className="block text-[12px] font-medium mb-1">Pacote de envio (R$)</label>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={packagingCost}
+              onChange={(e) => setPackagingCost(e.target.value)}
               className="w-full px-3 py-2 text-[13px] bg-[#FAFAFA] dark:bg-[#09090B] border border-[#E4E4E7] dark:border-[#27272A] rounded-md focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600"
             />
           </div>
@@ -232,6 +253,12 @@ export default function OrderCalculatorForm({
           )}
         </div>
 
+        <ImageUploadField
+          value={previewImageUrl}
+          onChange={setPreviewImageUrl}
+          label="Foto do produto final (exibida no Kanban e no Preview)"
+        />
+
         <div>
           <label className="block text-[12px] font-medium mb-1">Observações</label>
           <textarea
@@ -267,6 +294,10 @@ export default function OrderCalculatorForm({
             <div className="flex justify-between">
               <span className="text-zinc-500 dark:text-zinc-400">Mão de obra</span>
               <span className="font-medium">{formatBRL(calc.extraCost)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-zinc-500 dark:text-zinc-400">Pacote de envio</span>
+              <span className="font-medium">{formatBRL(calc.packagingCost)}</span>
             </div>
             <div className="pt-2.5 border-t border-[#E4E4E7] dark:border-[#27272A] flex justify-between">
               <span className="font-medium">Custo total</span>

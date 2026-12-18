@@ -6,11 +6,13 @@ export function calculateCosts({
   printer,
   printHours,
   extraCost,
+  packagingCost,
   salePrice,
   settings
 }) {
   const hours = Math.max(0, Number(printHours) || 0);
   const extra = Math.max(0, Number(extraCost) || 0);
+  const packaging = Math.max(0, Number(packagingCost) || 0);
   const price = Math.max(0, Number(salePrice) || 0);
 
   let totalGrams = 0;
@@ -42,7 +44,7 @@ export function calculateCosts({
   const kwhPrice = Math.max(0, Number(settings?.kwhPrice) || 0);
   const energyCost = (watts / 1000) * hours * kwhPrice;
 
-  const totalCost = filamentCost + energyCost + extra;
+  const totalCost = filamentCost + energyCost + extra + packaging;
   const profit = price - totalCost;
   const marginPercent = price > 0 ? (profit / price) * 100 : 0;
 
@@ -51,6 +53,7 @@ export function calculateCosts({
     filamentCost,
     energyCost,
     extraCost: extra,
+    packagingCost: packaging,
     totalCost,
     profit,
     marginPercent

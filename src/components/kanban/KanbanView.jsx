@@ -143,6 +143,7 @@ export default function KanbanView({
                       printer,
                       printHours: order.printHours,
                       extraCost: order.extraCost,
+                      packagingCost: order.packagingCost,
                       salePrice: order.salePrice,
                       settings
                     });

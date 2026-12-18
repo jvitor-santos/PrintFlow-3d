@@ -34,6 +34,7 @@ export default function OrderDrawer({
     printer,
     printHours: order.printHours,
     extraCost: order.extraCost,
+    packagingCost: order.packagingCost,
     salePrice: order.salePrice,
     settings
   });
@@ -184,6 +185,10 @@ export default function OrderDrawer({
             <div className="flex justify-between">
               <span className="text-zinc-500 dark:text-zinc-400">Mão de obra</span>
               <span>{formatBRL(calc.extraCost)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-zinc-500 dark:text-zinc-400">Pacote de envio</span>
+              <span>{formatBRL(calc.packagingCost)}</span>
             </div>
             <div className="pt-2 border-t border-[#E4E4E7] dark:border-[#27272A] flex justify-between font-medium">
               <span>Venda</span>

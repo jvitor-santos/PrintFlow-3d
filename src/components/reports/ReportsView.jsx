@@ -315,8 +315,8 @@ export default function ReportsView({
       'Tempo Imp.',
       'Custo Filamento',
       'Custo Energia',
-      'Pacote de Envio',
       'Mão de obra',
+      'Pacote de Envio',
       'Custo Total',
       'Venda',
       'Lucro'
@@ -331,8 +331,8 @@ export default function ReportsView({
       formatDuration(r.printHours),
       r.calc.filamentCost.toFixed(2),
       r.calc.energyCost.toFixed(2),
-      r.calc.packagingCost.toFixed(2),
       r.calc.extraCost.toFixed(2),
+      r.calc.packagingCost.toFixed(2),
       r.calc.totalCost.toFixed(2),
       r.calc.salePrice.toFixed(2),
       r.calc.profit.toFixed(2)
@@ -690,6 +690,7 @@ export default function ReportsView({
                 <th className="px-4 py-3 font-medium">Cliente</th>
                 <th className="px-4 py-3 font-medium text-right">Filamento</th>
                 <th className="px-4 py-3 font-medium text-right">Energia</th>
+                <th className="px-4 py-3 font-medium text-right">Mão de obra</th>
                 <th className="px-4 py-3 font-medium text-right">Pacote</th>
                 <th className="px-4 py-3 font-medium text-right">Horas Imp.</th>
                 <th className="px-4 py-3 font-medium text-right">Custo Total</th>
@@ -700,7 +701,7 @@ export default function ReportsView({
             <tbody className="divide-y divide-[#F4F4F5] dark:divide-[#27272A]">
               {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="px-4 py-8 text-center text-zinc-400">
+                  <td colSpan={12} className="px-4 py-8 text-center text-zinc-400">
                     {orders.length === 0
                       ? 'Nenhuma venda registrada ainda.'
                       : 'Nenhum pedido encontrado para os filtros aplicados.'}
@@ -743,6 +744,7 @@ export default function ReportsView({
                       </td>
                       <td className="px-4 py-3 text-right">{formatBRL(r.calc.filamentCost)}</td>
                       <td className="px-4 py-3 text-right">{formatBRL(r.calc.energyCost)}</td>
+                      <td className="px-4 py-3 text-right">{formatBRL(r.calc.extraCost)}</td>
                       <td className="px-4 py-3 text-right">{formatBRL(r.calc.packagingCost)}</td>
                       <td className="px-4 py-3 text-right text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
                         {formatDuration(r.printHours)}
